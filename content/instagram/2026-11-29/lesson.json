@@ -1,0 +1,75 @@
+{
+  "date": "2026-11-29",
+  "day": 42,
+  "title": "修訂是創作的一部分",
+  "status": "editorial_ready",
+  "pages": [
+    {
+      "title": "修訂是創作的一部分",
+      "body": "HANA 嗅覺微課 · Day 042\n用一個概念，重新閱讀氣味。"
+    },
+    {
+      "title": "第一版不是終點",
+      "body": "創作需要透過觀察逐步接近目標。"
+    },
+    {
+      "title": "只改必要的地方",
+      "body": "每次修訂都應能說明問題與目的。"
+    },
+    {
+      "title": "避免失去核心",
+      "body": "修改細節時持續核對原先的主題。"
+    },
+    {
+      "title": "確保版本可追溯",
+      "body": "保留重要決策，不讓舊版與新版混用。"
+    },
+    {
+      "title": "今天的觀察練習",
+      "body": "寫出一個修改前後都必須維持不變的品牌原則。"
+    }
+  ],
+  "canvas": {
+    "width": 1080,
+    "height": 1350,
+    "pages": 6
+  },
+  "visuals": {
+    "preset_id": "hana-art-editorial-2026-10-20",
+    "style": "編輯標記手稿",
+    "style_mode": "one_style_per_day",
+    "layout_reference_design_id": "DAHYaeidsPw",
+    "original_reference_design_id": "DAHYaVlqYOg",
+    "typography": "preserve_native_canva",
+    "generation_mode": "individual_images",
+    "layout_status": "not_verified",
+    "artwork_ready": false,
+    "image_count": 0,
+    "human_review": "not_started",
+    "reason": "missing_original_artwork"
+  },
+  "fields": {
+    "SERIES": "HANA 嗅覺微課",
+    "DAY": "042",
+    "DATE": "2026-11-29",
+    "PAGE_01_TITLE": "修訂是創作的一部分",
+    "PAGE_01_BODY": "HANA 嗅覺微課 · Day 042\n用一個概念，重新閱讀氣味。",
+    "PAGE_02_TITLE": "第一版不是終點",
+    "PAGE_02_BODY": "創作需要透過觀察逐步接近目標。",
+    "PAGE_03_TITLE": "只改必要的地方",
+    "PAGE_03_BODY": "每次修訂都應能說明問題與目的。",
+    "PAGE_04_TITLE": "避免失去核心",
+    "PAGE_04_BODY": "修改細節時持續核對原先的主題。",
+    "PAGE_05_TITLE": "確保版本可追溯",
+    "PAGE_05_BODY": "保留重要決策，不讓舊版與新版混用。",
+    "PAGE_06_TITLE": "今天的觀察練習",
+    "PAGE_06_BODY": "寫出一個修改前後都必須維持不變的品牌原則。"
+  },
+  "music": {
+    "composer": "Maurice Ravel",
+    "work": "Miroirs: Une barque sur l’océan",
+    "reason": "練習以序列呈現感受",
+    "recordingRights": "未取得任何特定錄音的使用授權"
+  },
+  "claimStatus": "original_editorial_not_externally_fact_checked"
+}
