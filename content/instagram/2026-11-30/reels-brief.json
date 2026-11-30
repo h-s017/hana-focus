@@ -1,0 +1,57 @@
+{
+  "status": "storyboard_only",
+  "weeklyCandidate": false,
+  "durationSeconds": 24,
+  "width": 1080,
+  "height": 1920,
+  "requiresFilming": false,
+  "rendered": false,
+  "published": false,
+  "founderApprovalRequired": true,
+  "recordingRights": "未確認；使用已授權錄音或靜音",
+  "visualDirection": "沿用當日獨立原創圖片及統一色調；無人物、器官、柑橘、燒杯、試紙、配方紙；緩慢推移、淡入淡出；不重複素材",
+  "scenes": [
+    {
+      "startSeconds": 0,
+      "endSeconds": 4,
+      "sourceSlide": 1,
+      "caption": "交付作品的界線",
+      "detail": "HANA 嗅覺微課 · Day 043\n用一個概念，重新閱讀氣味。"
+    },
+    {
+      "startSeconds": 4,
+      "endSeconds": 8,
+      "sourceSlide": 2,
+      "caption": "概念與完稿不同",
+      "detail": "提案草稿、可編輯設計和正式製作檔需要區分。"
+    },
+    {
+      "startSeconds": 8,
+      "endSeconds": 12,
+      "sourceSlide": 3,
+      "caption": "建立檢查表",
+      "detail": "文字、尺寸、使用權及交付格式應逐項核對。"
+    },
+    {
+      "startSeconds": 12,
+      "endSeconds": 16,
+      "sourceSlide": 4,
+      "caption": "說清楚尚未完成",
+      "detail": "不把尚待確認的內容包裝成已經通過審核。"
+    },
+    {
+      "startSeconds": 16,
+      "endSeconds": 20,
+      "sourceSlide": 5,
+      "caption": "讓後續工作可接手",
+      "detail": "文件應清楚說明版本與下一步。"
+    },
+    {
+      "startSeconds": 20,
+      "endSeconds": 24,
+      "sourceSlide": 6,
+      "caption": "今天的觀察練習",
+      "detail": "為一件展覽作品列出三項交付前必查內容。"
+    }
+  ]
+}
