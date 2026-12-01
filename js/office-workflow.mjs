@@ -10,12 +10,23 @@ export const SOCIAL_EDITOR_VERSION = '2.1';
 export function isSocialEditorTask(task={}) {
   return /嗅覺微課|嗅覺藝術.{0,8}微課|嗅覺設計.{0,8}微課|氣味設計.{0,8}微課|social[ -]?editor|scent[ -]?microclass/i.test([task.project,task.title,task.brief].filter(Boolean).join(' '));
 }
+
+export function isKpiaSeoTask(task={}) {
+  return /KPIA/i.test([task.project,task.title,task.brief].filter(Boolean).join(' ')) && /SEO|GEO|AEO|官網知識|搜尋排名/i.test([task.project,task.title,task.brief].filter(Boolean).join(' '));
+}
+const KPIA_SEO_RULES = {
+  'Project Manager': '納入既有社群小編工作板，每週規劃兩篇KPIA官網專業知識文章（建議週二、週五），與每日微課及每三天B2B長文並行、不取代。維護選題去重、來源、審核、官網草稿及社群導流清單；若能取得Search Console授權數據，每週檢查KPIA查詢曝光、點擊、CTR及平均排名，否則標註缺件，不捏造數據。HANA FOCUS為統一審核入口；未驗證同步不得標為完成。',
+  'Brand Strategist': '每週兩篇原創繁中KPIA知識文章，輪替協會與證書、初學者、課綱、費用與地點、配方技術、真實教學案例、職涯與商品開發。以KPIA、KPIA台灣、KPIA調香課程、韓國調香師證書及有證據的地區詞為主，避免堆疊關鍵字。每篇交付搜尋意圖、SEO Title、Meta Description、H1/H2、直接回答問題的摘要、完整正文、可信來源與日期、內部連結、CTA；核心網址固定https://hanascent.com/KPIA/，適當連結/courses/及/product-development/。費用、資格、課程細節、師資及合作案例未核實不得宣稱。另交付可改編IG與Threads的短文，不自動發布。',
+  'Creative Producer': '依官網既有黑白炭灰及字型設計文章配圖與社群導流素材；有權使用的真實課堂或作品照片優先，示意圖不得冒充真實案例。交付圖片需求、alt text、社群版面與可編輯素材（有工具才實作）。不強制套用每日微課七張圖規格。所有文章與素材先進HANA FOCUS待本人審核；不得自動發布或寫入正式官網。'
+};
+
 const SOCIAL_EDITOR_RULES = {
   'Project Manager': '沿用既有每日任務及審核紀錄，不另建Agent。依日期檢查主題去重、7張獨立1080×1350 PNG、可編輯Canva、繁中caption、hashtags、alt text、古典管弦或鋼琴曲及HANA FOCUS手機預覽與同步。缺件標示阻塞，不得標為完成；不得自動發佈。',
   'Brand Strategist': '每日一個不重複嗅覺藝術／嗅覺設計主題，提供具體專業教學、7頁逐頁內容、IG caption、hashtags、alt text及一首古典管弦或鋼琴曲。避免空泛文案、柑橘主題及只介紹原料。依主題選擇一組4–6色專屬HEX色票；不同主題換色，同一期統一。',
   'Creative Producer': '本專案僅提供一套一致的攝影方向（取代通用三方向要求）。先列4–6色HEX色票及7張獨立4:5分鏡、各自生成提示與排版留白。高級生活風格雜誌、真實攝影感、自然光、克制構圖、低飽和底片質感；同一期統一色溫、光源、季節與對比，不同構圖景深，不重複圖片。依主題選用山林、白色小屋、庭園、窗景、室內、植物、溪流、織物等，避免複製參考品牌或網球場景。不得放香水、擴香、蠟燭等商品；原始照片無文字、標誌、水印。教學文字另行Canva編排，取消Day角標。每張1080×1350 PNG；可編輯Canva、色彩一致性與圖片真實感需實際驗收。無生成或Canva工具時只交規劃並標明未產出，禁止以規劃冒充成品。'
 };
 export function socialEditorInstructions(role,task={}) {
+  if (isKpiaSeoTask(task)) return '\n【HANA Social Editor KPIA SEO 專案規則】'+(KPIA_SEO_RULES[role]||'');
   return isSocialEditorTask(task) ? '\n【HANA Social Editor V'+SOCIAL_EDITOR_VERSION+' 專案規則，優先於通用創意規格】'+(SOCIAL_EDITOR_RULES[role]||'') : '';
 }
 
