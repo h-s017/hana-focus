@@ -1,0 +1,75 @@
+{
+  "date": "2026-12-01",
+  "day": 44,
+  "title": "從作品回到觀眾",
+  "status": "editorial_ready",
+  "pages": [
+    {
+      "title": "從作品回到觀眾",
+      "body": "HANA 嗅覺微課 · Day 044\n用一個概念，重新閱讀氣味。"
+    },
+    {
+      "title": "設計需要被理解",
+      "body": "作品是否傳達主題，可以從實際觀看情境觀察。"
+    },
+    {
+      "title": "不要求一致反應",
+      "body": "不同觀眾可以有不同聯想與感受。"
+    },
+    {
+      "title": "回饋不只是讚美",
+      "body": "困惑、停留和再次觀看都可能帶來改進線索。"
+    },
+    {
+      "title": "形成下一次提問",
+      "body": "每一份作品都能讓創作者重新檢查自己的方法。"
+    },
+    {
+      "title": "今天的觀察練習",
+      "body": "寫下作品最想讓觀眾帶走的一個問題，而非標準答案。"
+    }
+  ],
+  "canvas": {
+    "width": 1080,
+    "height": 1350,
+    "pages": 6
+  },
+  "visuals": {
+    "preset_id": "hana-art-editorial-2026-10-20",
+    "style": "展覽導覽折頁",
+    "style_mode": "one_style_per_day",
+    "layout_reference_design_id": "DAHYaeidsPw",
+    "original_reference_design_id": "DAHYaVlqYOg",
+    "typography": "preserve_native_canva",
+    "generation_mode": "individual_images",
+    "layout_status": "not_verified",
+    "artwork_ready": false,
+    "image_count": 0,
+    "human_review": "not_started",
+    "reason": "missing_original_artwork"
+  },
+  "fields": {
+    "SERIES": "HANA 嗅覺微課",
+    "DAY": "044",
+    "DATE": "2026-12-01",
+    "PAGE_01_TITLE": "從作品回到觀眾",
+    "PAGE_01_BODY": "HANA 嗅覺微課 · Day 044\n用一個概念，重新閱讀氣味。",
+    "PAGE_02_TITLE": "設計需要被理解",
+    "PAGE_02_BODY": "作品是否傳達主題，可以從實際觀看情境觀察。",
+    "PAGE_03_TITLE": "不要求一致反應",
+    "PAGE_03_BODY": "不同觀眾可以有不同聯想與感受。",
+    "PAGE_04_TITLE": "回饋不只是讚美",
+    "PAGE_04_BODY": "困惑、停留和再次觀看都可能帶來改進線索。",
+    "PAGE_05_TITLE": "形成下一次提問",
+    "PAGE_05_BODY": "每一份作品都能讓創作者重新檢查自己的方法。",
+    "PAGE_06_TITLE": "今天的觀察練習",
+    "PAGE_06_BODY": "寫下作品最想讓觀眾帶走的一個問題，而非標準答案。"
+  },
+  "music": {
+    "composer": "Maurice Ravel",
+    "work": "Pavane pour une infante défunte",
+    "reason": "讓回憶與時間有留白",
+    "recordingRights": "未取得任何特定錄音的使用授權"
+  },
+  "claimStatus": "original_editorial_not_externally_fact_checked"
+}

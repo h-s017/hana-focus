@@ -1,0 +1,57 @@
+{
+  "status": "storyboard_only",
+  "weeklyCandidate": false,
+  "durationSeconds": 24,
+  "width": 1080,
+  "height": 1920,
+  "requiresFilming": false,
+  "rendered": false,
+  "published": false,
+  "founderApprovalRequired": true,
+  "recordingRights": "未確認；使用已授權錄音或靜音",
+  "visualDirection": "沿用當日獨立原創圖片及統一色調；無人物、器官、柑橘、燒杯、試紙、配方紙；緩慢推移、淡入淡出；不重複素材",
+  "scenes": [
+    {
+      "startSeconds": 0,
+      "endSeconds": 4,
+      "sourceSlide": 1,
+      "caption": "從作品回到觀眾",
+      "detail": "HANA 嗅覺微課 · Day 044\n用一個概念，重新閱讀氣味。"
+    },
+    {
+      "startSeconds": 4,
+      "endSeconds": 8,
+      "sourceSlide": 2,
+      "caption": "設計需要被理解",
+      "detail": "作品是否傳達主題，可以從實際觀看情境觀察。"
+    },
+    {
+      "startSeconds": 8,
+      "endSeconds": 12,
+      "sourceSlide": 3,
+      "caption": "不要求一致反應",
+      "detail": "不同觀眾可以有不同聯想與感受。"
+    },
+    {
+      "startSeconds": 12,
+      "endSeconds": 16,
+      "sourceSlide": 4,
+      "caption": "回饋不只是讚美",
+      "detail": "困惑、停留和再次觀看都可能帶來改進線索。"
+    },
+    {
+      "startSeconds": 16,
+      "endSeconds": 20,
+      "sourceSlide": 5,
+      "caption": "形成下一次提問",
+      "detail": "每一份作品都能讓創作者重新檢查自己的方法。"
+    },
+    {
+      "startSeconds": 20,
+      "endSeconds": 24,
+      "sourceSlide": 6,
+      "caption": "今天的觀察練習",
+      "detail": "寫下作品最想讓觀眾帶走的一個問題，而非標準答案。"
+    }
+  ]
+}
