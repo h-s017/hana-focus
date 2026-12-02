@@ -72,3 +72,11 @@ nav.tiles .tile[data-view="business-hq"] small{color:#42584a}
 @media(max-width:360px){nav.tiles .tile .ico{width:65px;height:65px}}
 /* Business HQ shares the existing request composer and review surface. */
 .business-hq,.hq-results,.hq-fields{min-width:0;max-width:100%}.hq-skills{padding-left:1.25rem}.hq-skills li{margin:.4rem 0}.hq-fields{grid-column:1/-1;border:1px solid #d8dfd8;border-radius:12px;padding:16px;display:grid;gap:12px}.hq-fields[hidden],.hq-results[hidden],.business-hq[hidden]{display:none}.hq-fields label{min-width:0}.hq-fields textarea{min-height:90px}.hq-actions{display:flex;flex-wrap:wrap;gap:8px}.hq-actions button{max-width:100%;white-space:normal}.hq-opportunity,.hq-run{border:1px solid #d9dfd9;border-radius:12px;padding:16px;margin:14px 0;background:#fff}.hq-results p,.hq-results a{overflow-wrap:anywhere}.hq-results pre{white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%;font-family:inherit}.hq-results textarea{width:100%;box-sizing:border-box}.hq-results input[type=checkbox]{width:auto}
+
+/* Reservation confirmations: private, paid-only drafts, never sent by this page. */
+#hana-office-root .reservation-notification-agent{margin:15px 0;padding:12px 16px;border:1px solid #c7d6c9;border-radius:12px;background:#f9fbf8}
+#hana-office-root .reservation-notification-agent>summary{color:#314f3b;font-weight:600}
+#hana-office-root .reservation-notification-agent>p{font-size:13px;line-height:1.75}
+#hana-office-root .reservation-notification-agent textarea{width:100%;min-height:260px;line-height:1.75;margin-top:14px;font-size:14px;white-space:pre-wrap}
+#hana-office-root .reservation-notification-agent button{max-width:100%;white-space:normal}
+#hana-office-root .reservation-notification-agent [hidden]{display:none!important}
