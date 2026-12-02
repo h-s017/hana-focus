@@ -5,8 +5,10 @@ export const venueOptions={
   unconfirmed:{label:'場地請依預約通知確認',address:''},
   hineni:{label:'北投中心新村｜此域 Hineni',address:'臺北市北投區新民路 42 號'}
 };
+export const isExperienceCourse=order=>/香氣探索|調香探索|香氛調製體驗|調香體驗|香氛體驗|心村香影/.test(text(order?.course));
 export function confirmationEligibility(order){
   if(!order||order.status!=='PAID')return {ok:false,reason:'僅確認付款成功的訂單可產生預約成功通知。'};
+  if(!isExperienceCourse(order))return {ok:false,reason:'本通知模板僅適用調香體驗課；其他專業課程請使用對應課程通知。'};
   if(order.archived||order.booking_cancelled_at||!['','NONE'].includes(text(order.cancellation_status)))return {ok:false,reason:'訂單已取消或涉及退款，不可產生成功通知。'};
   if(!text(order.id)||!text(order.course)||!text(order.sessions)||!text(order.name))return {ok:false,reason:'原訂單資訊不完整，請先核對日期、課程與姓名。'};
   return {ok:true,reason:''};
