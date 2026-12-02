@@ -1,11 +1,12 @@
 import {mountOrderEditor} from './order-editor.mjs?v=intake-history-20261104';
 import {mountIntakeInbox} from './intake-inbox.mjs?v=intake-history-20261104';
 import {orderMatchesDate} from './calendar-overview.mjs';
+import {renderReservationConfirmationAgent,confirmationEligibility} from './reservation-confirmation-agent.mjs';
 export function mountReservationOrders(host,{db}){
  let disposed=false,busy=false,generation=0,rows=[],cursor=null,next=null;const history=[];
  const el=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=String(text);return e;};
  const stateNames={DRAFT:'未完成',PENDING:'待付款',PAID:'已付款',FAILED:'付款失敗',CANCELLED:'已取消',EXPIRED:'已過期',LINE_CONFIRMATION:'已確認・待收款'};
- const title=el('h2','課程訂單'),notice=el('p','原預約系統集中管理｜移除保留紀錄，不會寄送通知。');
+ const title=el('h2','課程訂單'),notice=el('p','原預約系統集中管理｜已付款且未取消的預約可由通知 Agent 產生 LINE／Email 草稿；必須由本人核對並送出，系統不會自動寄送。');
  const status=el('p');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
  const search=el('input');search.type='search';search.placeholder='搜尋目前頁的姓名、訂單編號、課程';search.setAttribute('aria-label','搜尋本頁預約');search.autocomplete='off';
  const list=el('div'),controls=el('div'),editor=el('div'),intake=el('section'),archivedLabel=el('label','顯示已移除訂單'),archived=el('input');archived.type='checkbox';archivedLabel.prepend(archived);const date=el('input');date.type='date';date.setAttribute('aria-label','依日期篩選本頁預約');const dateLabel=el('label','日期篩選（僅目前頁）');dateLabel.append(date);const filterNote=el('p');filterNote.setAttribute('role','status');
@@ -18,6 +19,18 @@ export function mountReservationOrders(host,{db}){
    const article=el('article'),detail=el('details');detail.append(el('summary',row.name+'｜'+row.course+'｜'+(stateNames[row.status]||row.status||'狀態待確認')));
    for(const [label,value] of [['訂單編號',row.id],['課程方案',row.variant],['場次',row.sessions],['人數／單位',row.quantity===null?'未提供':String(row.quantity)+' '+(row.booking_unit||'位')],['金額',money(row.amount)],['付款狀態',stateNames[row.status]||row.status],['電話',row.phone],['Email',row.email],['LINE',row.line],['取消狀態',row.cancellation_status],['備註',row.note]])detail.append(el('p',label+'：'+(value||'—')));
    if(row.archived)detail.append(el('p','已移除｜保留原紀錄'));
+   if(confirmationEligibility(row).ok){
+    // Recheck the *original reservation backend* before generating/copying a message.
+    // If the row moves to another page or payment/refund changes, refuse a draft.
+    const loadedCursor=cursor;
+    renderReservationConfirmationAgent(detail,{order:row,verify:async()=>{
+     const {data,error}=await db.functions.invoke('hana-automation',{body:{action:'reservation_details',cursor:loadedCursor}});
+     if(error||data?.error||!Array.isArray(data?.orders))throw Error('reservation_source_unavailable');
+     const fresh=data.orders.find(o=>o.id===row.id);
+     if(!fresh)throw Error('reservation_source_changed');
+     return fresh;
+    }});
+   }
    if(row.archived||['PENDING','FAILED','CANCELLED'].includes(row.status)){
     const remove=button(row.archived?'恢復顯示':'移除未成立訂單',()=>{
      const confirmBox=el('div');confirmBox.append(el('p',row.archived?'恢復清單顯示；不會恢復名額或變更付款。':'確認移除此筆未成立訂單？將取消並釋放名額，原紀錄仍保留。'));
