@@ -1,5 +1,7 @@
 # HANA FOCUS｜Project Manager Agent V1
 
+體驗課的「預約成功通知 Agent」已接入既有預約明細（PAID 狀態重新核對 → LINE／Email 草稿，無自動寄送）。操作、安全界線與發布狀態詳見 [06-reservation-notification.md](./06-reservation-notification.md)。
+
 ## 現階段能力
 以版本庫內 `agent_data/projects.json` 為輸入，產出文慶雞任務優先序、資料品質檢查與人工審核清單。
 
