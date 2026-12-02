@@ -23,6 +23,14 @@ test('only source-verified PAID orders without refund/cancellation can generate 
   {...paid,name:''},
  ]){assert.equal(confirmationEligibility(order).ok,false,JSON.stringify(order));assert.throws(()=>confirmationDraft(order));}
 });
+test('the experience template includes actual reservation catalogue experiences but not professional courses',()=>{
+ for(const course of ['香氣探索｜30 mL','香氣探索｜50 mL','雙人調香探索課 50ML','香氛調製體驗']){
+  assert.equal(confirmationEligibility({...paid,course}).ok,true,course);
+ }
+ for(const course of ['KPIA大韓專業調香師課程','Vol. 1｜一日專業調香師','Vol. 2｜調香師的和弦練習曲']){
+  assert.equal(confirmationEligibility({...paid,course}).ok,false,course);
+ }
+});
 test('draft uses actual order name, course, date, quantity and order number',()=>{
  const r=confirmationDraft(paid);
  for(const item of [paid.id,paid.name,paid.course,paid.variant,paid.sessions,'2 位','10 分鐘','攜帶飲用水','手機腳架']){
