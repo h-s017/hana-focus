@@ -23,13 +23,37 @@ test('only source-verified PAID orders without refund/cancellation can generate 
   {...paid,name:''},
  ]){assert.equal(confirmationEligibility(order).ok,false,JSON.stringify(order));assert.throws(()=>confirmationDraft(order));}
 });
-test('the experience template includes actual reservation catalogue experiences but not professional courses',()=>{
- for(const course of ['香氣探索｜30 mL','香氣探索｜50 mL','雙人調香探索課 50ML','香氛調製體驗']){
-  assert.equal(confirmationEligibility({...paid,course}).ok,true,course);
+test('all three booking notification types match live reservation names without cross-applying copy',()=>{
+ const group={
+  experience:['香氣探索｜30 mL','香氣探索｜50 mL','雙人調香探索課 50ML','香氛調製體驗','氣味探索體驗課程'],
+  overture:['氣味藝術序曲','Vol. 1｜一日專業調香師','Vol. 2｜調香師的和弦練習曲','Vol. 1 ＋ Vol. 2'],
+  kpia:['KPIA大韓專業調香師課程','KPIA大韓調香師課程','KPIA 專業調香師雙證書課（優惠加購無酒精香水證書）']
+ };
+ for(const [type,courses] of Object.entries(group)){
+  for(const course of courses){
+   const order={...paid,course};
+   assert.equal(confirmationEligibility(order).ok,true,course);
+   const draft=confirmationDraft(order);
+   assert.equal(draft.type,type,course);
+   assert.ok(draft.message.includes('課程：'+course),course);
+   assert.ok(draft.message.includes('課前 10 分鐘開放入場'),course);
+  }
  }
- for(const course of ['KPIA大韓專業調香師課程','Vol. 1｜一日專業調香師','Vol. 2｜調香師的和弦練習曲']){
+ for(const course of ['KPIA無酒精香水課程','Vol. 0｜氣味自修室','一般未建檔課程']){
   assert.equal(confirmationEligibility({...paid,course}).ok,false,course);
  }
+});
+test('the three preparations remain tailored to the course type',()=>{
+ const a=confirmationDraft({...paid,course:'Vol. 1｜一日專業調香師'});
+ assert.ok(a.message.includes('氣味藝術序曲'));
+ assert.ok(a.message.includes('手機腳架')&&a.message.includes('筆電或平板'));
+ const b=confirmationDraft(paid);
+ assert.ok(b.message.includes('氣味探索體驗課程'));
+ assert.ok(b.message.includes('手機腳架')&&!b.message.includes('筆電或平板'));
+ const c=confirmationDraft({...paid,course:'KPIA大韓專業調香師課程'});
+ assert.ok(c.message.includes('KPIA 大韓調香師課程'));
+ assert.ok(c.message.includes('筆電或平板')&&c.message.includes('筆記用品'));
+ assert.ok(!c.message.includes('不需要任何調香經驗'));
 });
 test('draft uses actual order name, course, date, quantity and order number',()=>{
  const r=confirmationDraft(paid);
@@ -38,13 +62,15 @@ test('draft uses actual order name, course, date, quantity and order number',()=
  }
  assert.match(r.subject,/香氛調製體驗/);
 });
-test('newsletter invitation is optional and has the official subscriber link',()=>{
- const {message}=confirmationDraft(paid);
+test('newsletter invitation is optional and shared by all three templates',()=>{
+ const messages=['香氛調製體驗','Vol. 1｜一日專業調香師','KPIA大韓專業調香師課程'].map(course=>confirmationDraft({...paid,course}).message);
+ for(const message of messages){
  assert.match(message,/歡迎訂閱《氣味通信》/);
  assert.match(message,/不定期分享香氛知識、氣味創作與相關資訊/);
  assert.match(message,/https:\/\/hanascent\.com\/member\//);
- assert.match(message,/訂閱與否不影響本次預約及體驗/);
+ assert.match(message,/可隨時取消訂閱。/);
  assert.equal((message.match(/https:\/\/hanascent\.com\/member\//g)||[]).length,1);
+ }
 });
 test('venue is conservative until explicitly selected',()=>{
  const blank=confirmationDraft(paid);
