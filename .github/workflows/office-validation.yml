@@ -1,9 +1,8 @@
 name: HANA OFFICE integration validation
 on:
-  push:
-    branches: [feature/office-auth-agent-integration]
   pull_request:
-    paths: ['index.html','ai-office.html','workspace.html','js/**','supabase/**','business-hq/**','scripts/build-business-skills.mjs','scripts/build-office-site.mjs','tests/business-hq/**','tests/office/**','social-editor/**','scripts/social-editor.mjs','scripts/social-canva-pptx.py','.github/workflows/social-editor.yml','.github/workflows/office-validation.yml','.github/workflows/hana-focus-preview.yml']
+    branches: [hana-focus-preview]
+  workflow_call:
   workflow_dispatch:
 permissions:
   contents: read
@@ -11,7 +10,7 @@ jobs:
   test:
     # Keep the OS compatible with the pinned Playwright browser dependency.
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
         with:
@@ -24,10 +23,19 @@ jobs:
           node scripts/build-business-skills.mjs --check
           for file in tests/office/*.test.mjs; do node "$file"; done
           for file in js/*.mjs supabase/functions/hana-agent/*.mjs supabase/functions/hana-automation/*.mjs; do node --check "$file"; done
+      - name: Validate PWA manifest and assets
+        run: python3 scripts/validate-pwa.py
       - name: Stage complete public site with no backend reports or secrets
-        run: node scripts/build-office-site.mjs
+        run: |
+          node scripts/build-office-site.mjs
+          node scripts/stamp-pages-version.mjs
+          python3 scripts/validate-pages-assets.py
       - name: Install pinned isolated browser test dependency
         run: npm install --ignore-scripts --no-save --package-lock=false --no-audit --no-fund playwright@1.56.1
+      - name: Install mobile browsers
+        run: npx playwright install --with-deps chromium webkit
+      - name: Public site browser acceptance
+        run: node tests/office/pages-browser.mjs
       - name: Browser interaction tests (all API calls mocked)
         env:
           HANA_TEST_BROWSER_CHANNEL: chrome
@@ -45,6 +53,7 @@ jobs:
         with:
           name: hana-office-review-site
           path: public-site/
+          include-hidden-files: true
           if-no-files-found: error
           retention-days: 7
   edge-check:

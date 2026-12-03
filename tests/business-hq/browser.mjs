@@ -51,3 +51,79 @@ try{
  await writeFile('test-artifacts/hq-real-browser.json',JSON.stringify({tested_at:new Date().toISOString(),auth:'real isolated Supabase Auth',persistence:'real PostgreSQL through PostgREST',business_api_mocked:false,viewports:[320,390,820],checks:['B2B intake','actual source read','single domain record','download','reload','reject and retry with history','approve without sending','Church isolation','logout cleanup','real re-login'],passed:true},null,2));
  console.log('PASS: real browser intake, source read, persisted reload/re-login, human review/retry/export, Church isolation and 320/390/820 layouts.');
 }finally{await browser.close();await transport.dispose();}
+
+// Exercise the production Social Editor module against the same isolated
+// Supabase stack. Only synthetic owner records can enter the evidence.
+const historyDate = '2026-08-15';
+const project = 'HANA Social Editor｜嗅覺微課';
+const taskA = randomUUID();
+const titleA = 'Social Editor synthetic draft A';
+const titleB = 'Social Editor synthetic draft B';
+const draft = Array.from({length: 7}, (_, i) => (i + 1) + '. Synthetic slide').join('\n') +
+  '\nCanva: https://www.canva.com/design/syntheticfixture/edit';
+const serviceHeaders = {
+ apikey: cfg.anon, Authorization: 'Bearer ' + cfg.service, 'Content-Type': 'application/json',
+};
+async function seed(table, records) {
+ const response = await fetch(cfg.url + '/rest/v1/' + table, {
+  method: 'POST', headers: serviceHeaders, body: JSON.stringify(records),
+ });
+ assert.equal(response.status, 201, 'Isolated seed: ' + table);
+}
+assert.equal(new URL(cfg.url).hostname, '127.0.0.1');
+await seed('hana_tasks', [[users.a.id, titleA, taskA], [users.b.id, titleB, randomUUID()]].map(([owner_id, title, id]) => ({
+ id, owner_id, title, project, role: 'Creative Producer', brief: 'Synthetic test only',
+ source_system: 'chatgpt_automation', status: 'review', result: draft, created_at: historyDate + 'T04:00:00Z',
+})));
+await seed('hana_task_runs', { task_id: taskA, owner_id: users.a.id, request_id: randomUUID(), status: 'review' });
+for (const table of ['hana_tasks', 'hana_task_runs']) {
+ const path = '/rest/v1/' + table;
+ const headers = { apikey: cfg.anon, Authorization: 'Bearer ' + users.b.access_token };
+ const column = table === 'hana_tasks' ? 'id' : 'task_id';
+ const foreignRows = await fetch(cfg.url + path + '?' + column + '=eq.' + taskA, { headers });
+ assert.equal(foreignRows.status, 200);
+ assert.deepEqual(await foreignRows.json(), []);
+ const anonymous = await fetch(cfg.url + path, { headers: { apikey: cfg.anon, Authorization: 'Bearer ' + cfg.anon } });
+ assert.ok([401, 403].includes(anonymous.status));
+}
+const socialBrowser = await chromium.launch();
+const socialTransport = await request.newContext({
+ ...(process.env.HTTPS_PROXY ? { proxy: { server: process.env.HTTPS_PROXY } } : {}),
+});
+try {
+ const page = await socialBrowser.newPage({ viewport: { width: 390, height: 844 } });
+ const errors = [];
+ page.on('pageerror', error => errors.push(error.message));
+ await page.route('https://cdn.jsdelivr.net/**', async route => {
+  const response = await socialTransport.get(route.request().url());
+  assert.equal(response.status(), 200);
+  await route.fulfill({ status: 200, body: await response.body(), headers: response.headers() });
+ });
+ await page.goto(cfg.url + '/social-editor.html');
+ await page.locator('#hq-state', { hasText: '請先登入 HANA FOCUS' }).waitFor();
+ assert.equal(await page.locator('#hq-results > *').count(), 0);
+ await page.evaluate(async ({email,password}) => {
+  const {db} = await import('/js/office-client.mjs');
+  const {error} = await db.auth.signInWithPassword({email,password});
+  if (error) throw Error('Isolated Social Editor sign-in failed');
+ }, { email: users.a.email, password: users.a.password });
+ const assertHistory = async () => {
+  await page.locator('#hq-date').fill(historyDate);
+  await page.locator('#hq-refresh').click();
+  await page.getByRole('heading', { name: titleA, exact: true }).waitFor();
+  assert.equal(await page.getByRole('heading', { name: titleB, exact: true }).count(), 0);
+  await page.getByText('七頁文稿：已辨識七段', { exact: false }).waitFor();
+  await page.getByText('審核紀錄：已存在', { exact: false }).waitFor();
+  assert.equal(await page.getByRole('link', { name: '開啟 Canva 草稿（未驗收）' }).getAttribute('href'),
+   'https://www.canva.com/design/syntheticfixture/edit');
+ };
+ await assertHistory();
+ await page.reload();
+ await assertHistory();
+ assert.deepEqual(errors, []);
+ await page.screenshot({ path: 'test-artifacts/social-editor-isolated.png', fullPage: true });
+ console.log('PASS: Social Editor isolated login, owner RLS, historical draft, seven segments, Canva link and review run.');
+} finally {
+ await socialBrowser.close();
+ await socialTransport.dispose();
+}
