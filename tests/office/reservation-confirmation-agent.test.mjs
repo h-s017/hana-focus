@@ -38,6 +38,14 @@ test('draft uses actual order name, course, date, quantity and order number',()=
  }
  assert.match(r.subject,/香氛調製體驗/);
 });
+test('newsletter invitation is optional and has the official subscriber link',()=>{
+ const {message}=confirmationDraft(paid);
+ assert.match(message,/歡迎訂閱《氣味通信》/);
+ assert.match(message,/不定期分享香氛知識、氣味創作與相關資訊/);
+ assert.match(message,/https:\/\/hanascent\.com\/member\//);
+ assert.match(message,/訂閱與否不影響本次預約及體驗/);
+ assert.equal((message.match(/https:\/\/hanascent\.com\/member\//g)||[]).length,1);
+});
 test('venue is conservative until explicitly selected',()=>{
  const blank=confirmationDraft(paid);
  assert.ok(blank.message.includes('地點：請依正式預約通知確認'));
