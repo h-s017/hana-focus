@@ -1,3 +1,4 @@
+import {mountExecutiveIntake} from './executive-intake.mjs?v=20261203';
 import {mountBusinessHQ} from './business-hq.mjs?v=business-hq-review2-20261126';
 import {workStages,workStageText} from './work-stage.mjs';
 import {focusSummary,AGENT_ROLES} from './focus-domain.mjs';
@@ -33,8 +34,9 @@ export function mountFocusDashboard(host,{db,owner,onRefresh=()=>{}}){
  const settings=el('details');settings.append(el('summary','進階服務設定'));const aiStatus=el('p');settings.append(aiStatus);
  const settingsLink=el('a','開啟 Supabase 安全服務端設定');settingsLink.href='https://supabase.com/dashboard/project/ihmvziqisputjnjkuhvm/functions';settingsLink.target='_blank';settingsLink.rel='noopener noreferrer';settings.append(settingsLink);
  const advanced=el('details');advanced.className='focus-advanced';advanced.append(el('summary','資料管理與進階設定'),migration,sourceBundle,settings);const threeAgents=el('div');threeAgents.id='hana-three-agents';threeAgents.hidden=!['work','agents'].includes(view);
- const hqHost=el('section'),legacyTools=el('details');legacyTools.append(el('summary','封存：舊版工具與執行紀錄'),threeAgents);advanced.append(legacyTools);
- host.replaceChildren(head,help,hqHost,controls,projectHint,projectSetup,status,taskForm,content,advanced);
+ const intakeHost=el('section');intakeHost.hidden=true;const hqHost=el('section'),legacyTools=el('details');legacyTools.append(el('summary','封存：舊版工具與執行紀錄'),threeAgents);advanced.append(legacyTools);
+ host.replaceChildren(head,help,hqHost,controls,projectHint,projectSetup,status,intakeHost,taskForm,content,advanced);
+ const intake=mountExecutiveIntake(intakeHost,{db,getSnapshot:()=>data,onSaved:()=>reload()});
  hqController=mountBusinessHQ(hqHost,{db,owner,form:taskForm,titleInput:title,briefInput:brief,onModeChange:()=>{if(hqController)applyView();}});
  const agentController=mountThreeAgentConsole(threeAgents,{db});
  function download(text,name,mime='application/json;charset=utf-8'){const url=URL.createObjectURL(new Blob([text],{type:mime})),a=el('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
@@ -94,11 +96,12 @@ export function mountFocusDashboard(host,{db,owner,onRefresh=()=>{}}){
    (t.scope_status==='out_of_scope'||t.version_id!==project?.active_version_id?excluded:taskList).append(article);
   }
   for(const t of stages.decision.filter(t=>t.status!=='review'))workLine(review,t);if(!stages.decision.length)review.append(el('p','目前沒有需要你確認的工作。'));if(!tasks.length)taskList.append(el('p','這個專案還沒有工作，從上方輸入第一件事。'));const pending=data.conflicts.filter(c=>c.project_id===projectId&&c.state==='pending').length;const quick=el('div');quick.className='focus-quick';for(const [label,target] of [['已交辦 '+stages.assigned.length,top],['處理中 '+stages.working.length,working],['等我決定 '+stages.decision.length,review]])quick.append(button(label,()=>target.scrollIntoView({behavior:'smooth',block:'start'})));quick.dataset.focusQuick='';content.prepend(quick);quick.after(top);top.after(working);working.after(review);review.after(taskList.parentElement);if(!pending&&!summary.overdue.length&&!summary.dependencyConflicts.length)conflicts.hidden=true;const log=section('執行與操作紀錄',{fold:true});if(!data.events.some(e=>e.project===project?.legacy_name))log.append(el('p','這個專案尚無已載入的操作紀錄。'));for(const e of data.events.filter(e=>e.project===project?.legacy_name).slice(0,15))log.append(el('p',new Date(e.created_at).toLocaleString('zh-TW',{timeZone:'Asia/Taipei'})+'｜'+e.code));
-  applyView();
+  intake.refresh();applyView();
  }
  function applyView(){
   const views={church:['已交辦工作','處理中','等我決定','全部工作與詳細操作','需要注意的任務衝突','執行與操作紀錄'],work:['已交辦工作','處理中','等我決定','全部工作與詳細操作','需要注意的任務衝突'],projects:['正在執行的專案','全部工作與詳細操作','文件與來源','同步狀態','執行與操作紀錄'],agents:['已交辦工作','處理中','等我決定','全部工作與詳細操作','需要注意的任務衝突'],reviews:['等我決定','日曆同步與課程審核','需要注意的任務衝突'],activity:['執行與操作紀錄'],calendar:['本週行事曆','日曆同步與課程審核']};
   const names=views[view],businessPage=view==='business-hq';
+  intakeHost.hidden=!['work','church'].includes(view)||hqController.active;
   head.hidden=help.hidden=businessPage;
   head.textContent=({work:'工作總覽',projects:'品牌專案',agents:'工作總覽',reviews:'需要我決定',activity:'執行紀錄',church:'教會工作',calendar:'日曆同步'})[view]||'工作總覽';
   help.textContent=({projects:'查看專案範圍、版本、素材、文件與執行紀錄。',reviews:'需要你決策的成果與衝突集中在這裡。',activity:'目前專案的操作紀錄。',church:'教會專案與商務工作分開保存。',calendar:'核對課程與行程同步狀態。'})[view]||'以經營目標交辦工作，查看實際成果、來源與需要你決定的事項。';
@@ -119,6 +122,6 @@ export function mountFocusDashboard(host,{db,owner,onRefresh=()=>{}}){
  if(['work','agents'].includes(view)&&workspace==='work')void agentController.load();
  hqController.setContext(workspace,view);if(workspace==='work'&&view==='work')void hqController.load();
  const timer=setInterval(()=>{if(document.visibilityState==='visible'&&!busy&&!(host.contains(document.activeElement)&&['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)))void load();},30000);void load();
- return ()=>{disposed=true;generation++;clearInterval(timer);window.removeEventListener('hana-workspace-changed',change);window.removeEventListener('hana-focus-view',viewChange);data=null;hqController.dispose();agentController.dispose();host.replaceChildren();};
+ return ()=>{disposed=true;generation++;clearInterval(timer);window.removeEventListener('hana-workspace-changed',change);window.removeEventListener('hana-focus-view',viewChange);data=null;intake.dispose();hqController.dispose();agentController.dispose();host.replaceChildren();};
 }
 
