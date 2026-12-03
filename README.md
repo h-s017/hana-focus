@@ -22,3 +22,7 @@ HANA FOCUS remains the daily entry. This branch reuses the existing Supabase tas
 - Release, Notion authorization, migration and recovery: [ops/UNIFIED_FOCUS_RELEASE.md](ops/UNIFIED_FOCUS_RELEASE.md).
 - Tracked additive migration: `supabase/migrations/20261025173059_focus_central_workspace.sql`.
 - No paid model calls, recurring sync activation, external notifications or client delivery. Real source/tool analysis is labelled `free_tools`; simulation does not persist a real execution. Website Notion/Google authentication and production import require separate verification.
+
+## 正式網站發布
+
+[Pages 發布政策、版本證據與授權回滾](ops/PAGES_RELEASE.md)
