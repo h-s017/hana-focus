@@ -1,3 +1,4 @@
+import {readHQ} from './social-hq-status.mjs';
 import {THREE_AGENTS,taipeiDate,socialStatus,secretaryStatus,pmStatus} from './three-agent-status.mjs';
 import {sevenDayWindow,secretaryConflictSummary} from './secretary-conflict.mjs';
 const STATE_LABELS={copy_ready:'今天的文案已備妥',unverified:'目前無法取得狀態',stale:'還沒確認今天的成果',blocked:'需要補充課程內容',incomplete:'還沒有可用的設計成果',delivered_internal:'已有 Canva 草稿可查看',needs_connection:'需要先連接日曆',read_only:'可嘗試讀取行程',planning:'可查看專案進度'};
@@ -21,7 +22,7 @@ export function mountThreeAgentConsole(host,{db,request=fetch,now=()=>new Date()
   let secretaryPanel=null,secretaryButton=null;
   if(agent.id==='social'){
    actions.append(link('查看社群工作','./social-editor.html'));
-   more.append(link('開啟 Canva 微課資料夾',agent.folder),link('查看 GitHub 每日排程','https://github.com/h-s017/hana-focus/actions/workflows/social-editor.yml'));
+   more.append(link('開啟 Canva 微課資料夾',agent.folder),link('查看舊 GitHub 流程紀錄','https://github.com/h-s017/hana-focus/actions/workflows/social-editor.yml'));
   }else if(agent.id==='secretary'){
    secretaryButton=element('button','檢查未來 7 天是否撞期');secretaryButton.type='button';
    secretaryPanel=element('div');secretaryPanel.className='hana-secretary-results';secretaryPanel.setAttribute('aria-live','polite');
@@ -70,9 +71,9 @@ export function mountThreeAgentConsole(host,{db,request=fetch,now=()=>new Date()
  }
  cards.get('secretary').secretaryButton.onclick=()=>void checkSecretary(revision);
  async function load(){
-  if(disposed)return;const v=++revision;refresh.disabled=true;notice.textContent='正在核對 GitHub、Google 設定與雲端專案資料…';
+  if(disposed)return;const v=++revision;refresh.disabled=true;notice.textContent='正在核對私人 HQ、Google 設定與雲端專案資料…';
   const jobs=await Promise.allSettled([
-   request('./content/instagram/latest.json',{cache:'no-store'}).then(async response=>{if(!response.ok)throw Error('manifest_missing');return socialStatus(await response.json(),taipeiDate(now()));}),
+   readHQ(db,taipeiDate(now())).then(value=>{const row=value.rows[0];return row?{state:'copy_ready',detail:row.copy+'；圖像、Canva、發布各自待驗收。',editUrl:null}:{state:'unverified',detail:'今天私人文稿尚未確認。',editUrl:null};}),
    db.functions.invoke('hana-automation',{body:{action:'status'}}).then(({data,error})=>{if(error||data?.error)throw Error('secretary_unavailable');return secretaryStatus(data);}),
    db.functions.invoke('hana-automation',{body:{action:'focus_snapshot'}}).then(({data,error})=>{if(error||data?.error)throw Error('pm_unavailable');return pmStatus(data);})
   ]);

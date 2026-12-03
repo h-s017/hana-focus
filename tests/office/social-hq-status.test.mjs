@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {readHQ,summarizeHQ,safeCanva,taipeiDay} from '../../js/social-hq-status.mjs';
+const sample={title:'Synthetic',created_at:'2026-12-03T00:19:00Z',status:'review',result:Array.from({length:7},(_,i)=>(i+1)+'. page\nbody').join('\n')+'\nCanva：https://www.canva.com/d/example'};
+assert.equal(taipeiDay(new Date('2026-12-03T16:00:00Z')),'2026-12-04');
+const result=summarizeHQ(sample);assert.equal(result.seven,true);assert.equal(result.canva,'https://www.canva.com/d/example');assert.match(result.images,/待實物驗證/);assert.match(result.publication,/未取得/);
+assert.equal(summarizeHQ({...sample,result:'1. one'}).seven,false);
+assert.equal(safeCanva('https://www.canva.com.evil.example/d/test'),null);
+assert.equal(safeCanva('https://name@www.canva.com/d/test'),null);
+assert.equal((await readHQ({auth:{getUser:async()=>({data:{user:null}})}},'2026-12-03')).state,'signed_out');
+const calls=[];const query={select(...a){calls.push(a);return this},eq(...a){calls.push(a);return this},gte(...a){calls.push(a);return this},lt(...a){calls.push(a);return this},order(){return this},limit(){return Promise.resolve({data:[sample],error:null})}};
+const db={auth:{getUser:async()=>({data:{user:{id:'synthetic-owner'}}})},from:()=>query};
+assert.equal((await readHQ(db,'2026-12-03')).rows[0].seven,true);
+assert.ok(calls.some(a=>a[0]==='owner_id'&&a[1]==='synthetic-owner'));
+assert.ok(calls.some(a=>a[0]==='created_at'&&a[1]==='2026-12-02T16:00:00.000Z'));
+await assert.rejects(readHQ(db,'2026-02-31'),/invalid_date/);
+console.log('PASS: private HQ status and seven-page evidence checks');

@@ -1,7 +1,5 @@
-name: Social Editor — daily editorial and Canva source package
+name: Social Editor — legacy manual diagnostics
 on:
-  schedule:
-    - cron: '10 0 * * *'
   workflow_dispatch:
     inputs:
       lesson_date:
