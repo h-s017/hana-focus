@@ -11,7 +11,7 @@
 - 官網 Supabase 專案 `uzqaodfmnrjrsbvxhlmh` 的 `public.email_subscribers`。
 - 官網 migration: `h-s017/official_site/supabase/newsletter-admin-readonly.sql`，提供 `public.newsletter_admin_list`。
 - 呼叫方為 `authenticated` 才具有 EXECUTE，匿名沒有；私有 definer 使用既有 `shop_private.student_is_admin()`（確認 Email + role=admin + MFA aal2）後才提供資料。每次呼叫重新查驗，不能用前端 UI 隱藏取代後端權限。
-- `course-intake` = 課前問卷；`student-registration` = 學員註冊；`website-subscription` = 官網訂閱。資料庫仍可能有其他來源值。
+- `course-intake` = 課前問卷；`student-registration` = 學員註冊；`website-subscription` = 官網訂閱；`course-booking` = 課程預約時主動勾選，待付款確認後加入。資料庫仍可能有其他來源值。
 - 取消訂閱可能會從 email_subscribers 移除現有行；此頁顯示**目前名單**，不是完整歷史／退訂記錄。
 
 ## 發布與驗證
