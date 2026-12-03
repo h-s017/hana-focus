@@ -10,7 +10,7 @@ export function confirmationCourseType(order){
   const name=text(order?.course);
   if(/KPIA\s*(?:大韓|專業調香師)|KPIA.*(?:大韓|雙證書)/i.test(name))return 'kpia';
   if(/氣味藝術序曲|Vol\.\s*[12](?!\d)/i.test(name))return 'overture';
-  if(/香氣探索|調香探索|香氛調製體驗|調香體驗|香氛體驗|心村香影/.test(name))return 'experience';
+  if(/香氣探索|氣味探索|調香探索|香氛調製體驗|調香體驗|香氛體驗|心村香影/.test(name))return 'experience';
   return null;
 }
 export const isExperienceCourse=order=>confirmationCourseType(order)==='experience';
