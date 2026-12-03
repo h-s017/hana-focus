@@ -85,7 +85,8 @@ jobs:
       - name: Verify production version
         run: |
           mkdir -p pages-evidence
-          node scripts/verify-pages-version.mjs | tee pages-evidence/live-version.json
+          node scripts/verify-pages-version.mjs > pages-evidence/live-version.json
+          cat pages-evidence/live-version.json
       - name: Verify anonymous access to protected function is denied
         run: |
           code=$(curl --silent --show-error --max-time 20 --output /dev/null --write-out '%{http_code}' \

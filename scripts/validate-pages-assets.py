@@ -35,3 +35,13 @@ for source in (root / "js").glob("*.mjs"):
     for specifier in imports:
         require_asset(source, specifier)
 print("PASS: staged HTML resources and relative JavaScript imports")
+
+# The six-page generator remains a manual diagnostic. HQ's private schedule
+# is managed outside this repository and has no duplicate Actions trigger here.
+workflows = Path(".github/workflows")
+legacy = (workflows / "social-editor.yml").read_text()
+trigger = legacy.split("on:\n", 1)[1].split("\npermissions:", 1)[0]
+assert re.findall(r"(?m)^  ([a-z_]+):", trigger) == ["workflow_dispatch"]
+assert not (workflows / "office-release-readiness.yml").exists()
+assert not (workflows / "pwa-validate.yml").exists()
+print("PASS: retired release hooks are absent and legacy Social Editor is manual only")
