@@ -3,7 +3,7 @@ const db=createClient("https://uzqaodfmnrjrsbvxhlmh.supabase.co","sb_publishable
 const $=id=>document.getElementById(id);
 const show=(id,visible)=>{$(id).hidden=!visible;};
 const say=text=>{$('status').textContent=text;};
-const sourceLabels={'course-intake':'課前問卷','student-registration':'學員工具註冊','website-subscription':'官網訂閱'};
+const sourceLabels={'course-intake':'課前問卷','student-registration':'學員工具註冊','website-subscription':'官網訂閱','course-booking':'課程預約勾選'};
 const dateLabel=value=>{if(!value)return '—';const d=new Date(value);return Number.isNaN(d.getTime())?'—':d.toLocaleString('zh-TW',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false});};
 let offset=0,seq=0,factorId=null,authorized=false,busy=false;
 function clearList(){seq++;$('subscriber-rows').replaceChildren();$('total-note').textContent='尚未載入';$('page-note').textContent='';$('empty-note').hidden=true;show('subscribers-panel',false);authorized=false;}
