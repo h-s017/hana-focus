@@ -17,7 +17,7 @@ export const isExperienceCourse=order=>confirmationCourseType(order)==='experien
 export const confirmationCourseNames={
   overture:'氣味藝術序曲',
   experience:'氣味探索體驗課程',
-  kpia:'KPIA 大韓調香師課程'
+  kpia:'KPIA大韓調香師課程'
 };
 const newsletterInvitation=`【歡迎訂閱《氣味通信》】
 我們將不定期分享香氛知識、氣味創作與相關資訊。
