@@ -44,6 +44,11 @@ export function confirmationDraft(order,{venue='unconfirmed'}={}){
 
 期待與您一起探索香氣，創作專屬於自己的氣味作品。
 
+【歡迎訂閱《氣味通信》】
+我們將不定期分享香氛知識、氣味創作與相關資訊。
+歡迎自由訂閱：https://hanascent.com/member/
+（訂閱與否不影響本次預約及體驗。）
+
 Hana Scent Artist
 秉儀｜0918-682-098`;
   return {subject:'Hana Scent Artist｜'+course+' 預約成功通知',message};
