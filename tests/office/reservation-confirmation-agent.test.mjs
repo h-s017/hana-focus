@@ -60,7 +60,7 @@ test('draft uses actual order name, course, date, quantity and order number',()=
  for(const item of [paid.id,paid.name,paid.course,paid.variant,paid.sessions,'2 位','10 分鐘','攜帶飲用水','手機腳架']){
   assert.ok(r.message.includes(item),item);
  }
- assert.match(r.subject,/香氛調製體驗/);
+ assert.equal(r.subject,'Hana Scent Artist｜氣味探索體驗課程 預約成功通知');
 });
 test('newsletter invitation is optional and shared by all three templates',()=>{
  const messages=['香氛調製體驗','Vol. 1｜一日專業調香師','KPIA大韓專業調香師課程'].map(course=>confirmationDraft({...paid,course}).message);
