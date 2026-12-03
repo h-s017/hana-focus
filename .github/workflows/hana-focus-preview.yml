@@ -113,6 +113,7 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: read
+      actions: read
       pull-requests: read
     steps:
       - name: Record release outcomes
@@ -121,11 +122,15 @@ jobs:
           HANA_JOB_RESULTS: ${{ toJSON(needs) }}
         run: |
           prs=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" --jq '[.[].number]')
+          failed=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" \
+            --jq '[.jobs[] | select(.conclusion == "failure") | {job:.name, steps:[.steps[] | select(.conclusion == "failure") | .name]}]')
+          rollbacks=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA" \
+            --jq '[.files[] | select(.filename | startswith("ops/pages-rollbacks/")) | .filename]')
           jq -n --arg sha "$GITHUB_SHA" --arg run "$GITHUB_RUN_ID" --arg date "$(TZ=Asia/Taipei date --iso-8601=seconds)" \
-            --argjson prs "$prs" --argjson jobs "$HANA_JOB_RESULTS" \
+            --argjson prs "$prs" --argjson jobs "$HANA_JOB_RESULTS" --argjson failures "$failed" --argjson rollbacks "$rollbacks" \
             '{task:"HANA FOCUS Pages release", date:$date, commit_sha:$sha, prs:$prs,
               validation_run_id:$run, deployment_run_id:$run, website:"https://h-s017.github.io/hana-focus/",
-              jobs:($jobs|map_values(.result)),
+              jobs:($jobs|map_values(.result)), failure_steps:$failures, rollback_records:$rollbacks,
               production_authenticated_acceptance:"unverified without a dedicated authorized test account"}' \
             > release-record.json
           cat release-record.json >> "$GITHUB_STEP_SUMMARY"

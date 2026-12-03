@@ -29,7 +29,7 @@ git('merge-base', '--is-ancestor', release.head_sha, from);
 // the entry point for this PR. A rollback involving integrations is reviewed separately.
 git('restore', '--staged', '--worktree', '--source=' + release.head_sha, '--',
   'index.html', 'workspace.html', 'ai-office.html', 'agent-center.html',
-  'social-editor.html', 'visual-library.html', 'manifest.webmanifest', 'sw.js', 'icons');
+  'social-editor.html', 'visual-library.html', 'manifest.webmanifest', 'sw.js', 'icons', ':(glob)js/*.css');
 const directory = 'ops/pages-rollbacks';
 mkdirSync(directory, { recursive: true });
 const receipt = directory + '/' + run + '-' + from.slice(0, 12) + '.json';
