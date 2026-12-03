@@ -1,7 +1,7 @@
 import {mountOrderEditor} from './order-editor.mjs?v=intake-history-20261104';
 import {mountIntakeInbox} from './intake-inbox.mjs?v=intake-history-20261104';
 import {orderMatchesDate} from './calendar-overview.mjs';
-import {renderReservationConfirmationAgent,confirmationEligibility} from './reservation-confirmation-agent.mjs';
+import {renderReservationConfirmationAgent,confirmationEligibility} from './reservation-confirmation-agent.mjs?v=three-course-confirmation-20261203';
 export function mountReservationOrders(host,{db}){
  let disposed=false,busy=false,generation=0,rows=[],cursor=null,next=null;const history=[];
  const el=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=String(text);return e;};
