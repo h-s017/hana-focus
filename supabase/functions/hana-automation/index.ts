@@ -20,6 +20,8 @@ import {publicBusinessDiscovery} from './hq-discovery.mjs';
 import {businessAnalysis} from './hq-analysis.mjs';
 import {hqStore} from './hq-store.mjs';
 import {publicSourceReader} from './hq-source.mjs';
+import {tourismDiscovery,tourismOrigin} from './hq-national-research.mjs';
+import {monthBounds} from '../../../js/monthly-calendar.mjs';
 const env=(name:string)=>Deno.env.get(name)||'';
 const {store,authenticate}=automationStore({url:env('SUPABASE_URL'),service:env('SUPABASE_SERVICE_ROLE_KEY')});
 let encryption=null;try{if(env('HANA_CONNECTOR_ENCRYPTION_KEY'))encryption=cipher(env('HANA_CONNECTOR_ENCRYPTION_KEY'));}catch{}
@@ -40,12 +42,33 @@ const canva=canvaOAuth({clientId:env('CANVA_CLIENT_ID'),clientSecret:env('CANVA_
 const syncEnabled=env('HANA_CALENDAR_SYNC_ENABLED')==='true';
 const googleSync=syncEnabled?googleOAuth({...monthlyOptions,sync:true}):null;
 const calendarSync=calendarSyncService({ownerId:env('GOOGLE_CALENDAR_OWNER_ID'),store,enabled:syncEnabled,google:googleSyncApi(monthlyOptions),reservations:reservationSyncApi({token:env('RESERVATION_SYNC_TOKEN')})});
+const hqCalendar=googleConfigured()?calendarSources({...monthlyOptions,includeReservations:false}):null;
+const hqPublicSources=publicSourceReader({allowedHosts:env('HANA_HQ_SOURCE_HOSTS').split(',').map(s=>s.trim()).filter(Boolean)});
 const hq=businessHQ({
  store:hqStore({url:env('SUPABASE_URL'),service:env('SUPABASE_SERVICE_ROLE_KEY')}),
- sourceReader:publicSourceReader({allowedHosts:env('HANA_HQ_SOURCE_HOSTS').split(',').map(s=>s.trim()).filter(Boolean)}),
+ sourceReader:hqPublicSources,
+ tourism:hqPublicSources.allows(tourismOrigin)?tourismDiscovery():null,
  discovery:publicBusinessDiscovery({enabled:env('HANA_HQ_DISCOVERY_ENABLED')==='true',apiKey:env('BRAVE_SEARCH_API_KEY')}),
  analyze:businessAnalysis(agentProvider({enabled:env('HANA_HQ_ANALYSIS_ENABLED')==='true',apiKey:env('OPENAI_API_KEY'),model:env('HANA_HQ_ANALYSIS_MODEL')})),
- recordDiscovery:async(owner,count)=>{await store.event(owner,'Business HQ',null,null,'hq_discovery_completed',{candidate_count:count,provider:'brave',external_delivery:false});},
+ recordDiscovery:async(owner,count,provider)=>{await store.event(owner,'Business HQ',null,null,'hq_discovery_completed',{candidate_count:count,provider,external_delivery:false});},
+ readFocus:async owner=>{
+  const snapshot=await store.focusSnapshot(owner);
+  const versions=new Map<string,string>(snapshot.projects.filter((p:{workspace:string})=>p.workspace==='work').map((p:{id:string;active_version_id:string})=>[p.id,p.active_version_id]));
+  return snapshot.tasks.filter((t:{project_id:string;version_id:string;work_state:string;scope_status:string;parent_task_id:string|null})=>versions.has(t.project_id)&&versions.get(t.project_id)===t.version_id&&t.work_state!=='done'&&t.scope_status!=='out_of_scope'&&!t.parent_task_id)
+   .map((t:{id:string;title:string;due_at:string|null;work_state:string})=>({id:t.id,title:t.title,due_at:t.due_at,state:t.work_state}));
+ },
+ calendarConfigured:owner=>googleConfigured()&&owner===monthlyOptions.ownerId,
+ readCalendar:hqCalendar?async(owner,month)=>{
+  const bounds=monthBounds(month);
+  return (await hqCalendar(owner,bounds.start,bounds.end)).events;
+ }:null,
+ readSlots:()=>reservationInventory(),
+ orderConfigured:user=>reservations.configured&&reservations.permitted(user),
+ readOrder:async(user,id)=>{
+  const order=await reservations.find(user,id);
+  return order?{id:order.id,status:order.status,cancellation_status:order.cancellation_status,
+   booked_quantity:order.quantity,recorded_paid_at:order.paid_at}:null;
+ },
 });
 const controls=control({businessHQ:hq,googleSyncOAuth:googleSync,calendarSync,canvaOAuth:canva,googleOAuth:google,store,authenticate,connector,readiness,calendarPreview:calendar,booking:bookingService({store,reservations}),reservations,monthly,focus});
 // This function performs its own per-request Auth validation; the NT$0 cron runs SQL locally.

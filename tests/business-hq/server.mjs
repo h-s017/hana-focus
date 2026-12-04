@@ -10,7 +10,7 @@ import {publicSourceReader} from '../../supabase/functions/hana-automation/hq-so
 import {control} from '../../supabase/functions/hana-automation/control.mjs';
 const cfg=JSON.parse(await readFile('/tmp/hana-hq-local-env.json','utf8'));
 const {authenticate,store}=automationStore({url:cfg.url,service:cfg.service});
-const sourceReader=publicSourceReader({allowedHosts:(process.env.HANA_HQ_TEST_SOURCE_HOSTS||'www.mozilla.org').split(',').filter(Boolean)});
+const sourceReader=publicSourceReader({allowedHosts:(process.env.HANA_HQ_TEST_SOURCE_HOSTS||'www.mozilla.org,www.fda.gov').split(',').filter(Boolean)});
 const hq=businessHQ({store:hqStore({url:cfg.url,service:cfg.service}),sourceReader});
 const controls=control({authenticate,store,allowedOrigin:cfg.url,businessHQ:hq,focus:focusService({store}),readiness:()=>({mode:'rules',paid_calls_enabled:false})});
 const root=path.resolve('.');

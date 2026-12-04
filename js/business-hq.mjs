@@ -2,6 +2,13 @@
 import {taipeiInput} from './calendar-sync-app.mjs';
 const labels={'corporate-strategy':'企業策略','operations-management':'營運管理','sales-marketing':'業務與行銷','people-management':'人才與合作','research-development':'研究與開發','financial-management':'財務管理','business-systemization':'經營系統化'};
 const stages={identified:'已識別・待查核',qualified:'已篩選',proposal_draft:'提案草稿',approved:'內部核准・未聯絡',contacted:'已聯絡・人工紀錄',negotiating:'洽談中',won:'成交・人工紀錄',lost:'未成交・人工紀錄'};
+const toolLabels={'public-source-read':'公開來源查核',search:'公開搜尋','taiwan-tourism':'交通部旅宿登記','editorial-private-read':'Social Editor 私人文稿','generated-business-analysis':'生成式商務分析','strategy-review':'策略比較','ai-board':'AI BOARD','operations-review':'營運規則審查','focus-work-read':'HANA WORK 專案','google-calendar-readonly':'Google Calendar 唯讀','reservation-slots-read':'課程場次與名額','reservation-order-read':'預約訂單唯讀','partner-review':'合作夥伴審查','research-review':'技術來源審查','cost-review':'財務試算','process-review':'流程驗收'};
+const toolStatus={available:'可執行',configured:'已設定，執行時核對授權',blocked:'受阻',manual_handoff:'人工交接'};
+const serviceNames=['香氛產品開發','小量香氛代工','企業團體調香','飯店與場域香氛合作','KPIA 大韓調香師課程','氣味藝術序曲'];
+const statusLabels={queued:'待執行',blocked:'受阻',failed:'失敗',running:'執行中',review:'待 HANA 審核',approved:'內部核准・未寄送',rejected:'已退回',completed:'已完成',archived:'已封存'};
+const resultLabels={decision_review:'決策備忘錄',delivery_review:'營運與交付風險',partner_review:'合作夥伴評估',research_review:'技術來源報告',cost_scenario:'財務試算',sop_review:'SOP 與驗收清單',editorial_review:'私人文稿驗收'};
+const resultFields={market:'市場',options:'方案評估',option:'方案',score:'合計分數',benefit:'效益',feasibility:'可行性',risk:'風險',leading_options:'優先選項',board:'AI BOARD 交接',handoff_run_id:'原交接執行編號',resource_priority:'資源優先順序',actions:'90 日行動計畫',capacity_hours:'可用工時',estimated_hours:'已估計工時',overload_hours:'超載工時',calendar_conflicts:'日曆衝突',focus_due:'HANA WORK 到期工作',acceptance_criteria:'驗收標準',responsibility:'責任分工',proposed_terms_and_risks:'擬議條件與風險',version_review:'版本核對',evidence_boundary:'證據範圍',contribution:'貢獻毛利',operating_result:'營運損益',contribution_margin:'貢獻毛利率',break_even_revenue:'損益兩平收入',quote_per_unit:'每單位報價',invoice_less_collections:'發票與收款差額',recognized_less_collections:'認列與收款差額',flow:'流程',steps:'步驟',exception:'例外處理',acceptance:'驗收條件'};
+const formatDate=value=>new Date(value).toLocaleString('zh-TW',{timeZone:'Asia/Taipei'});
 const messages={hq_invalid_input:'請填寫工作目標、產業、區域、服務及1–10的數量上限，並核對每行公司格式。',hq_invalid_source:'來源須為公司公開 HTTPS 網址，且與官網同網域。',hq_manual_record_required:'請確認已實際聯絡，並填寫至少10字的人工紀錄。',hq_setup_required:'商務服務或資料庫尚未接通。',hq_work_only:'商務資料僅限 HANA WORK。',hq_request_conflict:'這個要求的內容或技能版本已改變，請建立新要求。',hq_persistence_uncertain:'保存結果尚未確認。請保持原要求重試，或更新紀錄核對；不會重複建立。',hq_state_conflict:'紀錄已改變，請更新後再試。',hq_source_unavailable:'來源工具尚未接通，人工內容仍未查核。',hq_database_unavailable:'資料庫未能確認成功，請更新並核對原要求。'};
 export function exportOpportunities(rows){
  const cell=s=>'"'+String(s??'').replace(/^[\s]*[=+@-]/,m=>"'"+m).replaceAll('"','""')+'"';
@@ -9,21 +16,29 @@ export function exportOpportunities(rows){
  return '\uFEFF'+keys.map(cell).join(',')+'\r\n'+rows.map(r=>keys.map(k=>cell(r[k])).join(',')).join('\r\n')+'\r\n';
 }
 export function mountBusinessHQ(host,{db,owner,form,titleInput,briefInput,onModeChange=()=>{}}){
- let active=false,workspace='work',view='work',disposed=false,busy=false,epoch=0,snapshot={opportunities:[],runs:[],reviews:[]},catalogue=null,request=null,generalDraft=null,businessDraft=null;
+ let active=false,workspace='work',view='work',disposed=false,busy=false,epoch=0,snapshot={opportunities:[],runs:[],reviews:[]},catalogue=null;
+ let shownMode='project-work';
+ const drafts=new Map(),requests=new Map(),centerFields=new Map();
+ let editorial=null;
+ const editorialRequests=new Map();
  let searching=false,searchVersion=0;
  const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=String(text);return n;};
  const button=(text,fn)=>{const b=el('button',text);b.type='button';b.onclick=fn;return b;};
  const notice=el('p');notice.setAttribute('role','status');notice.setAttribute('aria-live','polite');
- const heading=el('h2','HANA BUSINESS HQ｜企業經營總部'),intro=el('p','尋找潛在合作公司，核對公開來源，再把值得跟進的商機與提案交由 HANA 審核。');
+ const heading=el('h2','HANA BUSINESS HQ｜企業經營總部');
  const skills=el('ul');skills.className='hq-skills';const results=el('div');results.className='hq-results';
  const mode=el('select');mode.name='hq_skill';mode.setAttribute('aria-label','處理方式');const ordinary=el('option','一般專案工作');ordinary.value='project-work';mode.append(ordinary);
- for(const [id,label] of Object.entries(labels)){const option=el('option',label+(id==='sales-marketing'?'｜B2B 商務開發':'｜尚未接入'));option.value=id;option.disabled=id!=='sales-marketing';mode.append(option);}
+ for(const [id,label] of Object.entries(labels)){const option=el('option',label+(id==='sales-marketing'?'｜B2B 商務開發':''));option.value=id;option.disabled=id!=='sales-marketing';mode.append(option);}
  const modeLabel=el('label','處理方式');modeLabel.append(mode);form.prepend(modeLabel);
  const fields=el('fieldset');fields.className='hq-fields';fields.hidden=true;fields.disabled=true;
  const field=(label,name,type='text',max=100)=>{const l=el('label',label),n=el(type==='textarea'?'textarea':'input');n.name=name;if(type!=='textarea')n.type=type;n.maxLength=max;n.setAttribute('aria-label',label);l.append(n);fields.append(l);return n;};
  const industry=field('產業','hq_industry'),region=field('區域','hq_region'),services=field('希望提供的服務','hq_services','textarea',1000),limit=field('數量上限（1–10）','hq_limit','number');limit.min='1';limit.max='10';limit.value='5';
+ const preset=el('select'),presetLabel=el('label','HANA 服務選項');presetLabel.append(preset);
+ for(const name of ['選擇後帶入服務',...serviceNames]){const option=el('option',name);option.value=serviceNames.includes(name)?name:'';preset.append(option);}
+ preset.onchange=()=>{if(preset.value){services.value=preset.value;services.dispatchEvent(new Event('input'));preset.value='';}};
+ services.closest('label').after(presetLabel);
  const discovery=el('section');discovery.className='hq-discovery';
- const findButton=button('尋找商機',()=>void discover());
+ const findButton=button('尋找商機',()=>void discover()),tourismButton=button('查詢交通部旅宿登記',()=>void discover('taiwan-tourism'));tourismButton.hidden=true;
  const discoveryStatus=el('p');discoveryStatus.setAttribute('role','status');
  const suggestions=el('ul');
  let discovered=[];
@@ -31,22 +46,28 @@ export function mountBusinessHQ(host,{db,owner,form,titleInput,briefInput,onMode
   const count=discovered.filter(candidate=>selectCandidate(candidate,true)).length;
   discoveryStatus.textContent=count?'已選入 '+count+' 家公司。核對後即可送出查核及建檔。':'沒有可再選入的候選。請檢查表單重複項目或數量上限。';
  });selectBatch.hidden=true;
- discovery.append(findButton,selectBatch,discoveryStatus,suggestions);fields.append(discovery);
+ discovery.append(findButton,tourismButton,selectBatch,discoveryStatus,suggestions);fields.append(discovery);
  const companies=field('公司來源（每行：公司名稱 | 官網 | 來源網址）','hq_companies','textarea',16000);companies.rows=4;
  const excerpt=field('人工補充的來源內容（未查核）','hq_excerpt','textarea',4000);excerpt.rows=3;
  const assisted=el('input');assisted.type='checkbox';assisted.name='hq_assisted';
  const assistedLabel=el('label','使用 AI 分析已核對的公開來源並草擬個別提案（使用核准的 API 額度）');assistedLabel.prepend(assisted);assistedLabel.hidden=true;fields.append(assistedLabel);
  fields.append(el('p','送出建檔前，請核對公司名稱和官網。網頁查核使用已授權的網域，人工補充內容會標示為未查核。'));
  form.append(fields);
+ const internalFields=el('fieldset');internalFields.className='hq-fields';internalFields.hidden=true;internalFields.disabled=true;
+ form.append(internalFields);
  function download(content,name,mime){const url=URL.createObjectURL(new Blob([content],{type:mime})),a=el('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
  async function invoke(body){const {data,error}=await db.functions.invoke('hana-automation',{body:{...body,workspace:'work'}});let code=data?.error;try{if(!code&&error)code=(await error.context?.json())?.error;}catch{}if(error||code)throw Object.assign(Error(code||'hq_persistence_uncertain'),{code:code||'hq_persistence_uncertain'});return data;}
  const workVisible=()=>workspace==='work'&&['business-hq','work','agents'].includes(view);
- const pendingKey='hana-hq-request:'+owner;
+ const pendingKey=id=>'hana-hq-request:'+owner+(id==='sales-marketing'?'':':'+id);
+ const selectedSkill=()=>catalogue?.skills?.find(record=>record.id===mode.value);
+ const availableFields=record=>record?.supported_actions?.includes('hq_internal_review')&&Array.isArray(record.fields)?record.fields:null;
  const confirmAssisted=()=>confirm('使用核准的模型額度，將已核對的公司公開摘錄和本次產業、區域、服務條件交給 OpenAI 進行分析？成果會保存為內部草稿。');
  const searchFields=[industry,region,services,limit];
  function updateDiscovery(){
   const ready=catalogue?.research?.discovery===true;
   findButton.disabled=searching||!ready;
+  tourismButton.hidden=catalogue?.research?.tourism!==true;
+  tourismButton.disabled=searching;
   selectBatch.hidden=!discovered.length;selectBatch.disabled=searching||!ready;
   assistedLabel.hidden=catalogue?.generation!=='optional_assisted';
   if(assistedLabel.hidden)assisted.checked=false;
@@ -59,7 +80,11 @@ export function mountBusinessHQ(host,{db,owner,form,titleInput,briefInput,onMode
  function selectCandidate(candidate,batch=false){
   const rows=companies.value.split('\n').filter(row=>row.trim());
   const known=rows.some(row=>{
-   try{return new URL(row.split(/[|｜]/)[1]?.trim()).hostname.toLowerCase().replace(/^www\./,'')===candidate.canonical_domain;}
+   try{
+    const parts=row.split(/[|｜]/).map(value=>value.trim());
+    if(candidate.branch_key)return parts[2]===candidate.source_url;
+    return new URL(parts[1]).hostname.toLowerCase().replace(/^www\./,'')===candidate.canonical_domain;
+   }
    catch{return false;}
   });
   if(known){if(!batch)discoveryStatus.textContent='這個網域已在本次表單。';return false;}
@@ -70,7 +95,7 @@ export function mountBusinessHQ(host,{db,owner,form,titleInput,briefInput,onMode
   if(!batch)discoveryStatus.textContent='已把「'+candidate.company_name+'」加入表單。核對名稱及官網後再送出。';
   return true;
  }
- async function discover(){
+ async function discover(provider){
   if(searching||disposed||!active||!workVisible()||!catalogue?.research?.discovery)return;
   for(const input of searchFields)if(!input.value.trim()||!input.reportValidity()){
    discoveryStatus.textContent='請填寫產業、區域、希望提供的服務及數量上限。';input.focus();return;
@@ -79,7 +104,7 @@ export function mountBusinessHQ(host,{db,owner,form,titleInput,briefInput,onMode
   discoveryStatus.textContent='正在搜尋公開來源…';updateDiscovery();
   try{
    const criteria={industry:industry.value,region:region.value,services:services.value,limit:Number(limit.value)};
-   const value=await invoke({action:'hq_discover',criteria});
+   const value=await invoke({action:'hq_discover',criteria,...(provider?{provider}:{})});
    if(disposed||version!==searchVersion||!active||!workVisible())return;
    if(!Array.isArray(value?.candidates))throw Error('Invalid search response');
    for(const candidate of value.candidates){
@@ -94,20 +119,62 @@ export function mountBusinessHQ(host,{db,owner,form,titleInput,briefInput,onMode
     item.append(el('p','待確認公司名稱、官網及合作需求。'+(candidate.source_check_available?'可在送出後查核來源。':'此網域尚未授權自動查核。')),button('加入公司來源',()=>selectCandidate(candidate)));
     discovered.push(candidate);suggestions.append(item);
    }
-   discoveryStatus.textContent=suggestions.children.length?'找到 '+suggestions.children.length+' 筆待查核候選。':'沒有找到新的候選公司。可縮小或調整產業和區域。';
+   const coverage=value.coverage;
+   const extent=coverage?' '+coverage.scope+'｜讀取 '+coverage.counties_scanned.length+' 個縣市、'+coverage.records_scanned+' 筆登記。'+(coverage.errors.length?'部分來源待補。':''):'';
+   discoveryStatus.textContent=(suggestions.children.length?'找到 '+suggestions.children.length+' 筆待查核候選。':'沒有找到新的候選公司。可調整產業和區域。')+extent;
   }catch(error){
-   if(!disposed&&version===searchVersion&&active&&workVisible())discoveryStatus.textContent=error.code==='hq_discovery_rate_limited'?'搜尋已達服務上限，請稍後再試。':error.code==='hq_discovery_not_configured'?'搜尋服務尚未啟用。':'搜尋暫時無法完成，原表單與商機紀錄已保留。';
+   const reason={hq_discovery_rate_limited:'搜尋已達服務上限，請稍後再試。',hq_discovery_not_configured:'搜尋服務尚未啟用。',hq_tourism_region_required:'觀光署查詢請填寫全臺灣或一個縣市。',hq_tourism_industry_required:'觀光署名錄適用旅宿。可調整產業或改填公司來源。'};
+   if(!disposed&&version===searchVersion&&active&&workVisible())discoveryStatus.textContent=reason[error.code]||'搜尋暫時無法完成。';
   }finally{searching=false;if(!disposed)updateDiscovery();}
  }
  function render(){
   if(disposed||!workVisible())return;
+  const isSales=mode.value==='sales-marketing';
   skills.replaceChildren();for(const [id,label] of Object.entries(labels)){
    const record=catalogue?.skills?.find(s=>s.id===id);
-   const state=record?.status==='available'?'可建檔與審核。搜尋'+(catalogue.research?.discovery?'已設定':'尚未啟用')+'，公開來源查核'+(catalogue.research?.available?'限已授權網域':'尚未接通')+'，生成式分析'+(catalogue.generation==='optional_assisted'?'已設定、可逐批選用':'尚未啟用')+'。':record?'僅有技能文件，執行工具尚未接通。':'連線狀態待確認。';
-   skills.append(el('li',label+'｜'+state));
+   const runs=snapshot.runs.filter(run=>run.skill_id===id);
+   const latest=runs.filter(run=>run.skill_output?.deliverables?.length&&['review','approved','rejected'].includes(run.skill_state))
+    .map(run=>run.finished_at).filter(Boolean).sort().at(-1)||record?.last_verified_at;
+   const item=el('li');
+   const option=[...mode.options].find(value=>value.value===id);
+   if(option&&!option.disabled&&view==='business-hq'){
+    const choose=button(label,()=>{mode.value=id;changeMode();mode.focus();});
+    choose.setAttribute('aria-pressed',String(mode.value===id));item.append(choose);
+   }else item.append(el('strong',label));
+   const state=record?.action_description||(record?.status==='available'&&id==='sales-marketing'?'查核公開來源及商機審核':'未接通或能力待確認');
+   item.append(el('span','｜'+state+'｜進行中 '+runs.filter(run=>run.skill_state==='running').length+'｜待審核 '+runs.filter(run=>run.skill_state==='review').length));
+   if(latest)item.append(el('span','｜最近成功 '+formatDate(latest)));
+   skills.append(item);
   }
-  results.replaceChildren();results.append(el('h3','商機與提案'),el('p','提案先交 HANA 人工審核。實際聯絡與商務進展由你另行記錄。'));
-  const bar=el('div');bar.className='hq-actions';bar.append(button('更新商務紀錄',()=>void operate(refresh)),button('建立新的商務要求',()=>{request=null;try{sessionStorage.removeItem(pendingKey);}catch{}notice.textContent='下次送出會建立新要求；既有商機仍依網域去重。';}),button('匯出有來源商機 CSV',()=>download(exportOpportunities(snapshot.opportunities.filter(o=>o.source_checked_at)),'hana-business-opportunities.csv','text/csv;charset=utf-8')),button('匯出商機與提案 JSON',()=>download(JSON.stringify(snapshot,null,2),'hana-business-review.json','application/json;charset=utf-8')));results.append(bar);
+  results.replaceChildren();
+  if(!active)return;
+  results.append(el('h3',isSales?'商機與提案':labels[mode.value]+'成果'));
+  const selected=selectedSkill();
+  for(const [tool,state] of Object.entries(selected?.tool_readiness||{}))results.append(el('p',(toolLabels[tool]||tool)+'｜'+(toolStatus[state]||state)));
+  const bar=el('div');bar.className='hq-actions';bar.append(button(isSales?'更新商務紀錄':'更新中心紀錄',()=>void operate(refresh)),button(isSales?'建立新的商務要求':'建立新的中心任務',()=>{requests.delete(mode.value);try{sessionStorage.removeItem(pendingKey(mode.value));}catch{}notice.textContent='下次送出會建立新要求。';}));
+  if(isSales)bar.append(button('匯出有來源商機 CSV',()=>download(exportOpportunities(snapshot.opportunities.filter(o=>o.source_checked_at)),'hana-business-opportunities.csv','text/csv;charset=utf-8')),button('匯出商機與提案 JSON',()=>{const runs=snapshot.runs.filter(r=>r.skill_id==='sales-marketing'&&!r.skill_input?.editorial_task_id),reviews=snapshot.reviews.filter(v=>runs.some(r=>r.task_id===v.task_id));download(JSON.stringify({...snapshot,runs,reviews},null,2),'hana-business-review.json','application/json;charset=utf-8');}));
+  results.append(bar);
+  if(isSales){
+  if(selected?.supported_actions?.includes('hq_editorial_snapshot')){
+   const panel=el('section');panel.append(el('h4','Social Editor 私人文稿'));
+   panel.append(button('讀取私人文稿索引',()=>void operate(async()=>{
+    const version=epoch;
+    const response=await invoke({action:'hq_editorial_snapshot'});
+    if(!disposed&&version===epoch&&workVisible()){editorial=response.artifacts;render();}
+   })));
+   if(editorial?.length===0)panel.append(el('p','此帳號目前沒有可讀取的私人文稿。'));
+   for(const artifact of editorial||[]){
+    const item=el('article');item.append(el('p',artifact.title+'｜'+formatDate(artifact.created_at)));
+    item.append(button('建立文稿審核',()=>void operate(async()=>{
+     const requestId=editorialRequests.get(artifact.id)||crypto.randomUUID();
+     editorialRequests.set(artifact.id,requestId);
+     await invoke({action:'hq_editorial_review',request_id:requestId,input:{workspace:'work',goal:'文稿審核｜'+artifact.title,editorial_task_id:artifact.id}});
+     await refresh();
+    })));
+    panel.append(item);
+   }
+   results.append(panel);
+  }
   if(!snapshot.opportunities.length)results.append(el('p','目前沒有商機紀錄。填寫商機開發需求與公司來源，即可建立第一筆。'));
   for(const o of snapshot.opportunities){
    const scoreLabel=o.score_components?.mode==='assisted'?'AI 評估：':'適配度：';
@@ -126,13 +193,27 @@ export function mountBusinessHQ(host,{db,owner,form,titleInput,briefInput,onMode
    }
    results.append(card);
   }
+  }
   const runs=el('section');runs.append(el('h3','執行與審核'));
-  for(const r of snapshot.runs){
-   const card=el('article');card.className='hq-run';card.append(el('h4',r.skill_input?.goal||'技能工作'),el('p','狀態：'+({blocked:'受阻',failed:'失敗',running:'執行中',review:'待 HANA 審核',approved:'內部核准・未寄送',rejected:'已退回'}[r.skill_state]||r.skill_state)),el('p',r.skill_id+'｜版本 '+r.skill_version+'｜嘗試 '+r.skill_attempt));
+  for(const r of snapshot.runs.filter(run=>run.skill_id===mode.value)){
+   const card=el('article');card.className='hq-run';card.append(el('h4',r.skill_input?.goal||'技能工作'),el('p','狀態：'+(statusLabels[r.skill_state]||r.skill_state)),el('p',labels[r.skill_id]+'｜版本 '+r.skill_version+'｜嘗試 '+r.skill_attempt));
+   if(r.skill_output?.completion==='partial')card.append(el('p','部分完成，請查看本次來源缺漏。'));
    if(r.skill_error_code)card.append(el('p','原因：'+r.skill_error_code));for(const b of r.skill_output?.blockers||[])card.append(el('p',b));
+   for(const row of r.skill_output?.deliverables||[])if(!isSales||row.kind==='editorial_review')card.append(renderDeliverable(row,selected?.fields||[]));
    for(const row of r.skill_output?.analysis||[]){const d=el('details');d.append(el('summary',row.company_name+'｜AI 分析・待人工核對'),el('p','已核對的頁面摘錄：'+row.quote),el('p','業務判讀：'+row.offer),el('p','需求假設：'+row.need_hypothesis),el('p','合作草稿：'+row.proposal),el('p','驗證問題：'+row.validation_question));card.append(d);}
-   const details=el('details');details.append(el('summary','來源、工具與版本紀錄'),el('p','內容 SHA-256：'+r.skill_hash),el('p','技能來源：'+r.skill_source));for(const t of r.skill_tool_results||[])details.append(el('p',t.tool+'｜'+(t.status||'')+'｜'+(t.url||t.error_code||t.version||'')));card.append(details);
-   if(['blocked','failed','rejected','running'].includes(r.skill_state)&&r.skill_attempt<5)card.append(button(r.skill_state==='running'?'超過5分鐘後恢復執行':'補齊來源或連線後重試',()=>void operate(async()=>{if(r.skill_input?.generation_mode==='assisted'&&!confirmAssisted())return;await invoke({action:'hq_run',skill_id:r.skill_id,request_id:r.request_id,input:r.skill_input,retry:true});await refresh();})));
+   const details=el('details');details.append(el('summary','來源、工具與版本紀錄'),el('p','內容 SHA-256：'+r.skill_hash),el('p','技能來源：'+r.skill_source),el('p','任務 '+r.task_id+'｜執行 '+r.id));
+   for(const source of r.skill_sources||[]){
+    const p=el('p',source.provider||source.classification||'公開來源');
+    try{const u=new URL(source.url);if(u.protocol==='https:'){const link=el('a',u.hostname+u.pathname);link.href=u.href;link.target='_blank';link.rel='noopener noreferrer';p.append('｜',link);}}catch{}
+    if(source.checked_at)p.append('｜'+formatDate(source.checked_at));details.append(p);
+    if(source.excerpt)details.append(el('p',source.excerpt));
+   }
+   for(const t of r.skill_tool_results||[])details.append(el('p',(toolLabels[t.tool]||t.tool)+'｜'+(t.status||'')+'｜'+(t.error_code||t.version||'')));card.append(details);
+   if(['blocked','failed','rejected','running'].includes(r.skill_state)&&r.skill_attempt<5&&r.skill_error_code!=='input_incomplete')card.append(button(r.skill_state==='running'?'超過5分鐘後恢復執行':'連線恢復後重試',()=>void operate(async()=>{
+    if(r.skill_input?.generation_mode==='assisted'&&!confirmAssisted())return;
+    const action=r.skill_input?.facts?'hq_internal_review':r.skill_input?.editorial_task_id?'hq_editorial_review':'hq_run';
+    await invoke({action,skill_id:r.skill_id,request_id:r.request_id,input:r.skill_input,retry:true});await refresh();
+   })));
    if(r.skill_state==='review'){
     const note=el('textarea');note.maxLength=2000;note.setAttribute('aria-label','審核意見：'+r.skill_input.goal);card.append(note);
     for(const decision of ['approved','rejected'])card.append(button(decision==='approved'?'核准這批內部草稿':'退回這批草稿',()=>void operate(async()=>{if(!confirm('只記錄 HANA 內部審核，不會聯絡客戶或發布。'))return;await invoke({action:'hq_review',run_id:r.id,decision,note:note.value});await refresh();})));
@@ -142,40 +223,125 @@ export function mountBusinessHQ(host,{db,owner,form,titleInput,briefInput,onMode
   }
   results.append(runs);
  }
+ function renderDeliverable(row,specs){
+  const detail=el('details');detail.open=true;detail.append(el('summary',resultLabels[row.kind]||'成果'));
+  const names={...Object.fromEntries(specs.map(spec=>[spec.key,spec.label.split('，')[0]])),...resultFields};
+  function renderValue(value,key){
+   if(value==null)return el('span','未提供');
+   if(Array.isArray(value)){const list=el('ul');for(const item of value){const li=el('li');li.append(renderValue(item));list.append(li);}return list;}
+   if(typeof value==='object'){
+    const list=el('dl');
+    for(const [name,item] of Object.entries(value)){
+     if(name==='kind')continue;
+     const dd=el('dd');dd.append(renderValue(item,name));list.append(el('dt',names[name]||name),dd);
+    }
+    return list;
+   }
+   if(key==='contribution_margin')return el('span',new Intl.NumberFormat('zh-TW',{style:'percent',maximumFractionDigits:2}).format(value));
+   return el('span',String(value));
+  }
+  detail.append(renderValue(row));return detail;
+ }
  async function refresh(){const version=epoch;if(!workVisible())return;const value=await invoke({action:'hq_snapshot'});if(!value||!['opportunities','runs','reviews'].every(k=>Array.isArray(value[k])))throw Object.assign(Error(),{code:'hq_setup_required'});if(disposed||version!==epoch||!workVisible())return;snapshot=value;render();}
- async function load(){if(!workVisible())return;const version=epoch;try{const c=await invoke({action:'hq_catalog'});if(disposed||version!==epoch||!workVisible())return;catalogue=c;discoveryStatus.textContent='';updateDiscovery();render();await refresh();notice.textContent=c.research.available?'可查核已授權的公開網址。':'來源工具尚未接通。可保存人工來源，但會標為受阻、未查核。';}catch(e){if(!disposed&&version===epoch){notice.textContent=messages[e.code]||'商務服務尚無法確認，原有工作仍保留。';render();}}}
+ async function load(){
+  if(!workVisible())return;
+  const version=epoch;
+  try{
+   const c=await invoke({action:'hq_catalog'});if(disposed||version!==epoch||!workVisible())return;
+   catalogue=c;
+   for(const option of mode.options)if(option.value in labels)option.disabled=option.value!=='sales-marketing'&&!availableFields(c.skills?.find(s=>s.id===option.value));
+   discoveryStatus.textContent='';updateDiscovery();changeMode();await refresh();
+  }catch(e){if(!disposed&&version===epoch){notice.textContent=messages[e.code]||'經營中心目前無法讀取。';render();}}
+ }
  async function operate(fn){if(busy||disposed||!workVisible())return;busy=true;const v=epoch;for(const b of host.querySelectorAll('button'))b.disabled=true;try{await fn();}catch(e){if(!disposed&&v===epoch)notice.textContent=messages[e.code]||'操作未確認成功，請更新紀錄並以原要求重試。';}finally{busy=false;if(!disposed&&v===epoch)for(const b of host.querySelectorAll('button'))b.disabled=false;}}
- function changeMode(){const next=mode.value==='sales-marketing'&&workspace==='work';if(next&&!active){generalDraft={title:titleInput.value,brief:briefInput.value};titleInput.value=businessDraft?.title||'';briefInput.value=businessDraft?.brief||'';}if(!next&&active){businessDraft={title:titleInput.value,brief:briefInput.value};titleInput.value=generalDraft?.title||'';briefInput.value=generalDraft?.brief||'';}active=next;fields.hidden=!active;fields.disabled=!active;for(const f of [industry,region,services,limit])f.required=active;results.hidden=!active||!workVisible();onModeChange(active);}
+ function showCenterFields(record){
+  const specs=availableFields(record);
+  internalFields.hidden=!specs;internalFields.disabled=!specs;
+  if(!specs)return;
+  if(!centerFields.has(record.id)){
+   const inputs=new Map(),nodes=[];
+   for(const spec of specs){
+    const node=el(['textarea','select'].includes(spec.type)?spec.type:'input');
+    node.name='hq_'+spec.key;node.setAttribute('aria-label',spec.label);node.maxLength=2000;
+    if(node.tagName==='INPUT')node.type=spec.type==='money'?'number':spec.type;
+    if(node.type==='number'){node.min='0';node.step=spec.type==='money'?'0.01':'1';}
+    if(node.tagName==='SELECT'){
+     node.append(el('option','請選擇'));node.firstChild.value='';
+     for(const value of spec.options){const option=el('option',value);option.value=value;node.append(option);}
+    }
+    const label=el('label',spec.label+(spec.required?'':'（選填）'));label.append(node);nodes.push(label);inputs.set(spec.key,node);
+   }
+   centerFields.set(record.id,{inputs,nodes});
+  }
+  internalFields.replaceChildren(...centerFields.get(record.id).nodes);
+ }
+ function changeMode(){
+  if(shownMode!==mode.value){
+   drafts.set(shownMode,{title:titleInput.value,brief:briefInput.value});
+   shownMode=mode.value;
+   titleInput.value=drafts.get(shownMode)?.title||'';
+   briefInput.value=drafts.get(shownMode)?.brief||'';
+   notice.textContent='';
+  }
+  const sales=shownMode==='sales-marketing'&&workspace==='work';
+  active=workspace==='work'&&(sales||Boolean(availableFields(selectedSkill())));
+  fields.hidden=!sales;fields.disabled=!sales;
+  for(const f of [industry,region,services,limit])f.required=sales;
+  showCenterFields(active&&!sales?selectedSkill():null);
+  results.hidden=!active||!workVisible();render();onModeChange(active);
+ }
  mode.onchange=changeMode;
- const skillDetails=el('details');skillDetails.append(el('summary','七項專業技能與接入狀態'),skills);host.className='business-hq';host.append(heading,intro,skillDetails,notice);results.hidden=true;form.after(results);
+ const skillDetails=el('details');skillDetails.append(el('summary','七項專業技能與接入狀態'),skills);host.className='business-hq';host.append(heading,skillDetails,notice);results.hidden=true;form.after(results);
  return {
   get active(){return active;},
+  get skill(){return active?shownMode:null;},
   async submit(){
    if(!active||!workVisible())throw Object.assign(Error(),{code:'hq_work_only'});
-   const input={workspace:'work',goal:titleInput.value.trim(),context:briefInput.value.trim(),industry:industry.value.trim(),region:region.value.trim(),services:services.value.trim(),limit:Number(limit.value),companies:companies.value.split('\n').map(s=>s.trim()).filter(Boolean).map(s=>{const parts=s.split(/[|｜]/).map(x=>x.trim());return {company_name:parts[0],website:parts[1],source_url:parts[2]||null,manual_excerpt:excerpt.value};})};
-   if(assisted.checked){if(!confirmAssisted())return;input.generation_mode='assisted';}
+   const id=shownMode,isSales=id==='sales-marketing';
+   const input={workspace:'work',goal:titleInput.value.trim(),context:briefInput.value.trim()};
+   if(isSales){
+    Object.assign(input,{industry:industry.value.trim(),region:region.value.trim(),services:services.value.trim(),limit:Number(limit.value),companies:companies.value.split('\n').map(s=>s.trim()).filter(Boolean).map(s=>{const parts=s.split(/[|｜]/).map(x=>x.trim());return {company_name:parts[0],website:parts[1],source_url:parts[2]||null,manual_excerpt:excerpt.value};})});
+    if(assisted.checked){if(!confirmAssisted())return;input.generation_mode='assisted';}
+   }else{
+    input.facts={};
+    for(const [key,node] of centerFields.get(id).inputs){
+     if(node.type==='checkbox'){if(node.checked)input.facts[key]=true;}
+     else if(node.value.trim())input.facts[key]=node.type==='number'?node.valueAsNumber:node.value.trim();
+    }
+   }
    const fingerprint=[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(input))))].map(x=>x.toString(16).padStart(2,'0')).join('');
-   if(!request)try{request=JSON.parse(sessionStorage.getItem(pendingKey)||'null');}catch{}
+   let request=requests.get(id);
+   if(!request)try{request=JSON.parse(sessionStorage.getItem(pendingKey(id))||'null');}catch{}
    if(!request||request.fingerprint!==fingerprint)request={fingerprint,id:crypto.randomUUID()};
-   try{sessionStorage.setItem(pendingKey,JSON.stringify(request));}catch{}
-   try{const outcome=await invoke({action:'hq_run',skill_id:'sales-marketing',request_id:request.id,input});await refresh();notice.textContent=outcome.status==='review'?'執行結果已保存，請查看待審核草稿。':'執行狀態已更新。請查看紀錄中的完成結果或受阻原因。';}catch(e){notice.textContent=messages[e.code]||'保存尚未確認，請保留原內容重試。';throw e;}
+   requests.set(id,request);
+   try{sessionStorage.setItem(pendingKey(id),JSON.stringify(request));}catch{}
+   const version=epoch;
+   notice.textContent='任務執行中…';
+   try{
+    const outcome=await invoke({action:isSales?'hq_run':'hq_internal_review',skill_id:id,request_id:request.id,input});
+    await refresh();
+    if(!disposed&&version===epoch&&shownMode===id)notice.textContent=outcome?.status==='review'?'執行結果已保存，請查看待審核草稿。':'請查看本次執行狀態和原因。';
+   }catch(e){
+    if(!disposed&&version===epoch&&shownMode===id)notice.textContent=!isSales&&e.code==='hq_invalid_input'?'請核對中心欄位的格式及數值。':messages[e.code]||'保存尚未確認，請保留原內容重試。';
+    throw e;
+   }
   },
   setContext(w,v){
    const changed=w!==workspace||v!==view,wasDirect=view==='business-hq';
    workspace=w;view=v;
    if(changed&&!workVisible())clearDiscovery();
    const direct=view==='business-hq';
-   host.hidden=!workVisible();modeLabel.hidden=w!=='work'||direct;
+   host.hidden=!workVisible();modeLabel.hidden=!workVisible();ordinary.hidden=direct;skillDetails.open=direct;
    if(w!=='work'){
-    epoch++;mode.value='project-work';changeMode();snapshot={opportunities:[],runs:[],reviews:[]};results.replaceChildren();notice.textContent='';
+    epoch++;mode.value='project-work';changeMode();editorial=null;editorialRequests.clear();snapshot={opportunities:[],runs:[],reviews:[]};results.replaceChildren();notice.textContent='';
    }else{
-    const nextMode=direct?'sales-marketing':wasDirect?'project-work':mode.value;
+    const nextMode=direct&&mode.value==='project-work'?'sales-marketing':wasDirect&&!direct?'project-work':mode.value;
     if(nextMode!==mode.value){mode.value=nextMode;changeMode();}
     if(changed&&workVisible())void load();
    }
    results.hidden=!active||!workVisible();onModeChange(active);
   },
   load,
-  dispose(){disposed=true;epoch++;snapshot=null;request=null;businessDraft=generalDraft=null;try{sessionStorage.removeItem(pendingKey);}catch{}form.querySelector('[name=hq_skill]')?.closest('label')?.remove();fields.remove();results.remove();host.replaceChildren();}
+  dispose(){disposed=true;epoch++;snapshot=null;editorial=null;editorialRequests.clear();requests.clear();drafts.clear();centerFields.clear();for(const id of Object.keys(labels)){try{sessionStorage.removeItem(pendingKey(id));}catch{}}modeLabel.remove();fields.remove();internalFields.remove();results.remove();host.replaceChildren();}
  };
 }

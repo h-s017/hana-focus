@@ -37,7 +37,7 @@ try{
  await root.getByRole('heading',{name:'HANA BUSINESS HQ｜企業經營總部',exact:true}).waitFor();
  await root.getByRole('button',{name:'核對公司來源並建立商機草稿',exact:true}).waitFor();
  assert.equal(await businessEntry.getAttribute('aria-current'),'page');
- assert.equal(await root.getByLabel('處理方式',{exact:true}).isVisible(),false);
+ assert.equal(await root.getByLabel('處理方式',{exact:true}).isVisible(),true);
  assert.equal(await root.getByLabel('商機開發目標',{exact:true}).inputValue(),'');
  await root.getByLabel('商機開發目標',{exact:true}).fill('unsent business goal');
  await nav.locator('[data-view=work]').click();

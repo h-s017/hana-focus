@@ -6,8 +6,10 @@ import {hqStore} from '../../supabase/functions/hana-automation/hq-store.mjs';
 import {publicSourceReader} from '../../supabase/functions/hana-automation/hq-source.mjs';
 import {businessAnalysis} from '../../supabase/functions/hana-automation/hq-analysis.mjs';
 import {publicBusinessDiscovery} from '../../supabase/functions/hana-automation/hq-discovery.mjs';
+import {tourismDiscovery} from '../../supabase/functions/hana-automation/hq-national-research.mjs';
 import {automationStore} from '../../supabase/functions/hana-automation/store.mjs';
 import {exportOpportunities} from '../../js/business-hq.mjs';
+import {sampleCenters} from './center-fixtures.mjs';
 const cfg=JSON.parse(await readFile('/tmp/hana-hq-local-env.json','utf8'));
 for(let n=0;n<50;n++){try{if((await fetch(cfg.url+'/workspace.html')).ok)break;}catch{}if(n===49)throw Error('Isolated application not ready');await new Promise(r=>setTimeout(r,200));}
 for(let n=0;n<30;n++){try{if((await fetch(cfg.auth+'/health')).ok)break;}catch{}if(n===29)throw Error('Isolated Auth not ready');await new Promise(r=>setTimeout(r,200));}
@@ -17,7 +19,7 @@ async function user(access=true){const email='hq-'+randomUUID()+'@example.invali
 const a=await user(),b=await user(),denied=await user(false);
 await writeFile('/tmp/hana-hq-local-users.json',JSON.stringify({a,b,denied}),{mode:0o600});
 async function call(owner,body,expected=200){const response=await fetch(cfg.url+'/functions/v1/hana-automation',{method:'POST',headers:{Authorization:'Bearer '+owner.access_token,'Content-Type':'application/json'},body:JSON.stringify({workspace:'work',...body})});const data=await response.json();assert.equal(response.status,expected,JSON.stringify(data));return data;}
-const catalog=await call(a,{action:'hq_catalog'});assert.equal(catalog.skills.length,7);assert.equal(catalog.skills.filter(s=>s.status==='available').length,1);
+const catalog=await call(a,{action:'hq_catalog'});assert.equal(catalog.skills.length,7);assert.equal(catalog.skills.filter(s=>s.status==='available').length,7);
 const skill=catalog.skills.find(s=>s.id==='sales-marketing');const content=await readFile('business-hq/skills/sales-marketing/SKILL.md','utf8');assert.equal(skill.hash,createHash('sha256').update(content).digest('hex'));
 const input={workspace:'work',goal:'公開公司來源的隔離驗證，不是 HANA 客戶名單',industry:'Internet',region:'全球',services:'品牌研究',limit:3,companies:[{company_name:'Mozilla',website:'https://www.mozilla.org/',source_url:'https://www.mozilla.org/en-US/about/'}]};
 const incompleteId=randomUUID(),incompleteInput={...input,companies:[{...input.companies[0],source_url:null,manual_excerpt:'Synthetic incomplete source, not verified.'}]};
@@ -93,4 +95,83 @@ assert.match(assistedOpportunity.draft,/AI 商務提案草稿/);
 assert.equal((await call(b,{action:'hq_review',run_id:assistedRun.id,decision:'approved'})).contacted,false);
 assert.equal((await call(b,{action:'hq_snapshot'})).opportunities.find(o=>o.id===assistedOpportunity.id).stage,'approved');
 pass('R2-closed-loop','Synthetic search and model responses, real public source, persisted search audit/analysis/CRM draft, manual approval and authenticated readback. No live search or model API call.');
+const salesReceipt=await call(a,{action:'hq_run_detail',run_id:run.id,task_id:run.task_id});
+assert.equal(salesReceipt.run.skill_output.deliverables[0].kind,'crm_opportunities');
+assert.ok(salesReceipt.reviews.some(row=>row.decision==='approved'));
+const centerEvidence=[{center_id:'sales-marketing',task_id:run.task_id,run_id:run.id,request_id:request,skill_hash:skill.hash,review_id:salesReceipt.reviews.find(row=>row.decision==='approved').id,source_url:opportunity.source_url,source_hash:opportunity.evidence[0].content_hash}];
+for(const [id,{kind,facts}] of Object.entries(sampleCenters)){
+ const spec=catalog.skills.find(row=>row.id===id);
+ const source=await readFile(spec.source,'utf8');
+ assert.equal(spec.skill_hash,createHash('sha256').update(source.replaceAll('\r\n','\n')).digest('hex'));
+ assert.equal(spec.output_schema.kind,kind);
+ assert.ok(spec.supported_actions.includes('hq_internal_review'));
+ const request_id=randomUUID();
+ const taskRequest={action:'hq_internal_review',request_id,skill_id:id,input:{workspace:'work',goal:'隔離中心驗收 '+id,facts}};
+ const receipts=await Promise.all([call(a,taskRequest),call(a,taskRequest),call(a,taskRequest)]);
+ assert.equal(receipts.filter(row=>!row.replayed).length,1);
+ for(const receipt of receipts)assert.equal(receipt.run_id,receipts[0].run_id);
+ const {run_id,task_id}=receipts.find(row=>!row.replayed);
+ const detail=await call(a,{action:'hq_run_detail',run_id,task_id});
+ const persisted=detail.run,deliverable=persisted.skill_output?.deliverables?.[0];
+ assert.equal(persisted.skill_state,'review',JSON.stringify({id,blockers:persisted.skill_output?.blockers}));
+ assert.equal(persisted.skill_attempt,1);assert.equal(persisted.request_id,request_id);
+ assert.equal(detail.task.owner_id,a.id);assert.equal(persisted.skill_hash,spec.hash);
+ assert.ok(persisted.skill_tool_results.some(trace=>trace.tool==='skill-resource'&&trace.hash===spec.hash));
+ assert.ok(persisted.skill_tool_results.some(trace=>trace.status==='completed'));
+ assert.equal(deliverable.kind,kind);assert.equal(persisted.skill_output.metrics.paid_api_calls,0);
+ assert.equal(persisted.skill_output.metrics.external_messages_sent,0);
+ assert.ok(!Object.hasOwn(persisted,'skill_attempt_token'));
+ if(id==='corporate-strategy')assert.deepEqual(deliverable.leading_options,['企業包班']);
+ if(id==='operations-management')assert.equal(deliverable.overload_hours,3);
+ if(id==='people-management')assert.deepEqual(deliverable.responsibility,['供應商製作','HANA 驗收']);
+ if(id==='research-development')assert.equal(persisted.skill_sources[0].version_confirmed,true);
+ if(id==='financial-management'){
+  assert.deepEqual([deliverable.contribution,deliverable.operating_result,deliverable.quote_per_unit],[5500,3500,75]);
+  assert.deepEqual([deliverable.contracted,deliverable.invoiced,deliverable.recognized,deliverable.received],[12000,10000,9000,6000]);
+ }
+ if(id==='business-systemization')assert.deepEqual(deliverable.steps.map(step=>step.after),[null,1,2]);
+ assert.equal((await call(b,{action:'hq_run_detail',run_id},404)).error,'hq_run_not_found');
+ await call(a,{action:'hq_review',run_id,decision:'approved',note:'合成資料人工審核紀錄'});
+ const fromNewSession=await call({...a,access_token:loggedInAgain.access_token},{action:'hq_run_detail',task_id});
+ assert.equal(fromNewSession.run.id,run_id);assert.equal(fromNewSession.run.skill_state,'approved');
+ assert.equal(fromNewSession.reviews[0].note,'合成資料人工審核紀錄');
+ centerEvidence.push({center_id:id,task_id,run_id,request_id,skill_hash:spec.hash,review_id:fromNewSession.reviews[0].id,
+  tools:persisted.skill_tool_results.map(trace=>trace.tool),sources:persisted.skill_sources.map(({url,content_hash,checked_at})=>({url,content_hash,checked_at}))});
+ pass('CENTER-'+id,'One real API claim, persisted versioned output, targeted readback, owner isolation and review after new Auth session.');
+}
+const boardRun=centerEvidence.find(row=>row.center_id==='corporate-strategy');
+const boardRequest={action:'hq_internal_review',skill_id:'corporate-strategy',request_id:randomUUID(),input:{workspace:'work',goal:'隔離董事會交接回填',facts:{
+ ...sampleCenters['corporate-strategy'].facts,board_reference:boardRun.run_id,board_result:'測試用合成回填：先試辦企業包班。'
+}}};
+const boardReturn=await call(a,boardRequest);
+const boardDetail=await call(a,{action:'hq_run_detail',run_id:boardReturn.run_id});
+assert.equal(boardDetail.run.skill_output.deliverables[0].board.status,'manual_result_received');
+assert.equal((await call(b,{...boardRequest,request_id:randomUUID()})).status,'blocked');
+const missingOutcome=await call(a,{action:'hq_internal_review',skill_id:'financial-management',request_id:randomUUID(),input:{workspace:'work',goal:'缺少金額',facts:{}}});
+assert.equal(missingOutcome.status,'blocked');
+const missingDetail=await call(a,{action:'hq_run_detail',run_id:missingOutcome.run_id});
+assert.equal(missingDetail.run.skill_error_code,'input_incomplete');
+assert.ok(missingDetail.run.skill_output.blockers.length);
+assert.equal((await call(a,{action:'hq_discover',criteria:{}},409)).error,'hq_discovery_not_configured');
+assert.equal((await call(a,{action:'hq_run',request_id:randomUUID(),input:{...input,generation_mode:'assisted'}},409)).error,'hq_analysis_not_configured');
+assert.equal((await call(a,{action:'hq_send'},409)).error,'hq_invalid_input');
+assert.equal((await call(a,{action:'hq_pay'},409)).error,'hq_invalid_input');
+assert.equal((await call(a,{action:'hq_publish'},409)).error,'hq_invalid_input');
+const anonymous=await fetch(cfg.url+'/functions/v1/hana-automation',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'hq_snapshot',workspace:'work'})});
+assert.equal(anonymous.status,401);
+pass('CENTER-GUARDS','Saved input blocker, no configured search or model, no delivery/payment/publishing action, anonymous rejection, and owner-scoped manual Board receipt.');
+const tourism=businessHQ({store:assistedStore,tourism:tourismDiscovery(),sourceReader:publicSourceReader({allowedHosts:['media.taiwan.net.tw']})});
+const criteria={industry:'旅宿',region:'全臺灣',services:'飯店與場域香氛合作',limit:2};
+const taiwan=await tourism(a.id,{action:'hq_discover',workspace:'work',criteria});
+assert.equal(taiwan.provider,'taiwan-tourism');
+assert.equal(taiwan.coverage.counties_scanned.length,22);
+assert.ok(taiwan.candidates.length,'Public hotel directory did not yield any verified candidate');
+const official=await tourism(a.id,{action:'hq_run',workspace:'work',request_id:randomUUID(),input:{workspace:'work',goal:'測試觀光署開放資料與 CRM',...criteria,companies:taiwan.candidates}});
+assert.equal(official.status,'review');
+const officialDetail=await call(a,{action:'hq_run_detail',run_id:official.run_id});
+assert.ok(officialDetail.run.skill_sources.some(source=>source.verified&&source.url.startsWith('https://media.taiwan.net.tw/')));
+assert.ok(officialDetail.run.skill_input.companies.every(candidate=>candidate.branch_key.startsWith('hotel_')));
+pass('TOURISM-OPEN-DATA','Official tourism archives scanned 22 counties, detail evidence was checked and the selected public records entered isolated CRM.');
 await mkdir('test-artifacts',{recursive:true});await writeFile('test-artifacts/hq-real-integration.json',JSON.stringify({tested_at:new Date().toISOString(),environment:'isolated PostgreSQL + Supabase Auth + PostgREST',production_modified:false,live_public_source:'https://www.mozilla.org/en-US/about/',source_checked_at:opportunity.source_checked_at,results},null,2));
+await writeFile('test-artifacts/hq-seven-center-integration.json',JSON.stringify({environment:'isolated PostgreSQL + Supabase Auth + PostgREST',centers:centerEvidence,
+ tourism:{task_id:official.task_id,run_id:official.run_id,coverage:taiwan.coverage.counties_scanned.length,records_scanned:taiwan.coverage.records_scanned,source_urls:officialDetail.run.skill_sources.map(source=>source.url)}},null,2));
