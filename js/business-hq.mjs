@@ -149,6 +149,7 @@ export function mountBusinessHQ(host,{db,owner,form,titleInput,briefInput,onMode
  }
  function render(){
   if(disposed||!workVisible())return;
+  const selected=selectedId(),sales=selected==='sales-marketing';
   skills.replaceChildren();for(const [id,label] of Object.entries(labels)){
    const record=catalogue?.skills?.find(s=>s.id===id);
    const state=record?.supported_actions?.includes('hq_internal_review')?Object.entries(record.tool_readiness||{}).map(([tool,status])=>tool+' '+({available:'已接通',configured_allowlist:'限授權來源',not_configured:'未設定',manual_handoff:'人工交接',manual_input:'人工提供'}[status]||status)).join('、'):record?.status==='available'?'可建檔與審核。搜尋'+(catalogue.research?.discovery?'已設定':'尚未啟用')+'，公開來源查核'+(catalogue.research?.available?'限已授權網域':'尚未接通')+'，生成式分析'+(catalogue.generation==='optional_assisted'?'已設定、可逐批選用':'尚未啟用')+'。':record?'僅有技能文件，執行工具尚未接通。':'連線狀態待確認。';
@@ -157,7 +158,7 @@ export function mountBusinessHQ(host,{db,owner,form,titleInput,briefInput,onMode
    skills.append(el('li',label+'｜'+state+' 待審核 '+waiting+(latest?'，最近執行 '+new Date(latest.finished_at).toLocaleString('zh-TW',{timeZone:'Asia/Taipei'}):'')));
   }
   results.replaceChildren();results.append(el('h3',sales?'商機與提案':(labels[selected]||'')+'成果'));
-  const bar=el('div');bar.className='hq-actions';bar.append(button('更新商務紀錄',()=>void operate(refresh)),button('建立新的商務要求',()=>{request=null;try{sessionStorage.removeItem(pendingKey);}catch{}notice.textContent='下次送出會建立新要求；既有商機仍依網域去重。';}));if(sales)bar.append(button('匯出有來源商機 CSV',()=>download(exportOpportunities(snapshot.opportunities.filter(o=>o.source_checked_at)),'hana-business-opportunities.csv','text/csv;charset=utf-8')),button('匯出商機與提案 JSON',()=>download(JSON.stringify(snapshot,null,2),'hana-business-review.json','application/json;charset=utf-8')));results.append(bar);
+  const bar=el('div');bar.className='hq-actions';bar.append(button('更新商務紀錄',()=>void operate(refresh)),button('建立新的商務要求',()=>{request=null;try{sessionStorage.removeItem(pendingKey);}catch{}notice.textContent='下次送出會建立新要求；既有商機仍依網域去重。';}));if(sales)bar.append(button('匯出有來源商機 CSV',()=>download(exportOpportunities(snapshot.opportunities.filter(o=>o.source_checked_at)),'hana-business-opportunities.csv','text/csv;charset=utf-8')),button('匯出商機與提案 JSON',()=>download(JSON.stringify({...snapshot,runs:snapshot.runs.filter(run=>run.skill_id==='sales-marketing'),reviews:snapshot.reviews.filter(review=>snapshot.runs.some(run=>run.skill_id==='sales-marketing'&&run.task_id===review.task_id))},null,2),'hana-business-review.json','application/json;charset=utf-8')));results.append(bar);
   if(sales&&!snapshot.opportunities.length)results.append(el('p','目前沒有商機紀錄。填寫商機開發需求與公司來源，即可建立第一筆。'));
   for(const o of sales?snapshot.opportunities:[]){
    const scoreLabel=o.score_components?.mode==='assisted'?'AI 評估：':'適配度：';

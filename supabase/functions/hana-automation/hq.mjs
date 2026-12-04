@@ -36,9 +36,17 @@ function unverified(candidate,reason){return {...candidate,source_checked_at:nul
 export function businessHQ({store,sourceReader,workSnapshot=/** @type {WorkSnapshot} */ (null),now=()=>new Date(),discovery=/** @type {PublicBusinessDiscovery|null} */ (null),analyze=/** @type {BusinessAnalysis} */ (null),recordDiscovery=/** @type {((owner:string,count:number)=>Promise<void>)|null} */ (null)}){
  return async (owner,body)=>{
   if(body.workspace!=='work')throw hqError('hq_work_only');
-  if(body.action==='hq_catalog')return {
+  if(body.action==='hq_catalog'){
+   const recent=await store.hqSnapshot(owner);
+   const verifiedAt=new Map();
+   for(const run of recent.runs){
+    if(!run.finished_at||!['review','approved','rejected'].includes(run.skill_state)||
+       !run.skill_tool_results?.some(tool=>['completed','verified','validated'].includes(tool.status)))continue;
+    if((verifiedAt.get(run.skill_id)||'')<run.finished_at)verifiedAt.set(run.skill_id,run.finished_at);
+   }
+   return {
    skills:skillCatalogue().map(s=>({...s,skill_id:s.id,skill_version:s.version,skill_hash:s.hash,
-    last_verified_at:null, ...(Object.hasOwn(internalTools,s.id)?{
+    last_verified_at:verifiedAt.get(s.id)??null, ...(Object.hasOwn(internalTools,s.id)?{
      status:'internal_review',...internalCapability(s.id,{sourceReader,workSnapshot}),
     }:{
      supported_actions:['hq_run','hq_discover','hq_snapshot','hq_review','hq_followup','hq_track'],
@@ -53,7 +61,8 @@ export function businessHQ({store,sourceReader,workSnapshot=/** @type {WorkSnaps
    })),
    research:{mode:'public_url_read',available:sourceReader?.available===true,discovery:discovery?.available===true},
    generation:analyze?'optional_assisted':'rules',external_delivery:false,
-  };
+   };
+  }
   if(body.action==='hq_discover'){
    if(!discovery?.available)throw hqError('hq_discovery_not_configured');
    const {industry,region,services,limit}=body.criteria||{};
