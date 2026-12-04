@@ -4,15 +4,15 @@
 
 | Skill | 現行版本 | 執行狀態 |
 | --- | --- | --- |
-| corporate-strategy | 1.1.0 | 保留資源，未接通獨立 HQ 執行器 |
-| operations-management | 1.0.0 | 保留資源，未接通 |
-| sales-marketing | 1.1.0 | 已接通 HQ 執行器 |
-| people-management | 1.0.0 | 保留資源，未接通 |
-| research-development | 1.1.0 | 保留資源，未接通 |
-| financial-management | 1.1.0 | 保留資源，未接通 |
-| business-systemization | 1.0.0 | 保留資源，未接通 |
+| corporate-strategy | 1.1.0 | 規則式方案比較、90 日計畫、AI BOARD 人工交接與同一使用者回填 |
+| operations-management | 1.0.0 | 工作量、期限與衝突檢查。HANA WORK 專案唯讀，日曆按帳號檢查原 OAuth 授權 |
+| sales-marketing | 1.1.0 | 既有公開來源查核、CRM 去重、提案與人工審核。搜尋及模型按正式設定顯示 |
+| people-management | 1.0.0 | 合作夥伴、責任、履約檢查點與驗收草稿 |
+| research-development | 1.1.0 | 查核授權公開頁面、發布者與指定版次文字，保留分類及限制 |
+| financial-management | 1.1.0 | 成本、貢獻毛利、損益、報價及收款差額試算。四種金額各自保存 |
+| business-systemization | 1.0.0 | SOP、步驟相依、驗收與人工例外交接草稿 |
 
-未接通不代表無用途：現行 registry/catalogue 及測試依賴七份資源，不刪除、不虛報獨立執行。另有排程角色與私人插件，不在此 registry 的可用性判定範圍。
+執行能力由登入後的 `hq_catalog` 回報。以 `hq_run_detail` 核對已保存的 Skill 雜湊、工具紀錄與人工審核。整合驗收產物為 `hq-seven-center-integration.json` 和 `hq-real-browser.json`，正式部署須另依發布政策核准。
 
 舊 Social Editor 六頁固定課綱及歷史素材保留為手動診斷／封存參考；本 PR 移除其每日定時觸發，合併後生效。正式每日內容以 HQ 排程及私人資料庫為準。不得將歷史文稿或舊狀態視為新產出。
 
@@ -35,3 +35,4 @@ HANA ART DIRECTOR 與 HANA AI BOARD 保留既有插件或角色資源。此清�
 - `office-release-readiness.yml` 的 PR #9 單次檢查由持續發布閘門接替。原始授權及工作流歷史保留於 Git。
 - `pwa-validate.yml` 的靜態檢查納入整合驗證。
 - 六頁 Social Editor 歷史資料與診斷程式保留。手動診斷產物留在 Actions，取消來源檔 push 觸發及自動提交。既有 HQ 每日 08:00、20:00 排程配置未增加。
+- PR #56、#58、#59、#61、#62 的歷史分支保留。CRM、私人文稿狀態、分開保存四種財務金額、日曆唯讀邊界與董事會人工交接沿用現在的 API 和權限。舊資料表、背景工作者、排程及對外寫入部署流程仍待各自評估。

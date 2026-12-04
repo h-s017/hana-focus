@@ -18,7 +18,7 @@ assert.notEqual(changedText,originalText);
 await writeFile(file,changedText);
 const changed=await buildSkillResources(folder);assert.equal(changed['sales-marketing'].version,nextVersion);assert.notEqual(changed['sales-marketing'].hash,original['sales-marketing'].hash);
 assert.equal(loadSkill('sales-marketing').hash,original['sales-marketing'].hash);
-assert.equal(skillCatalogue().length,7);assert.equal(skillCatalogue().filter(s=>s.status==='available').length,1);assert.throws(()=>loadSkill('../sales-marketing'),/hq_unknown_skill/);
+assert.equal(skillCatalogue().length,7);assert.equal(new Set(skillCatalogue().map(s=>s.hash)).size,7);assert.throws(()=>loadSkill('../sales-marketing'),/hq_unknown_skill/);
 for(const url of ['http://company.com','https://127.0.0.1','https://2130706433','https://[::1]','https://localhost','https://user:password@example.com','https://example.com:444/'])assert.throws(()=>publicUrl(url));
 assert.equal(publicUrl('https://WWW.MOZILLA.ORG/about/#fragment').domain,'mozilla.org');assert.equal(publicSourceReader({allowedHosts:['localhost','*.example.com']}).available,false);
 const candidate={company_name:'Synthetic Company',website:'https://www.example.com',source_url:'https://www.example.com/about'};

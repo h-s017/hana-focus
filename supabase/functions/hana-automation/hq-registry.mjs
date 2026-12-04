@@ -13,6 +13,6 @@ export function loadSkill(id){
  if(!Object.hasOwn(SKILLS,id))throw hqError('hq_unknown_skill');
  const value=skillResources[id];
  if(!value?.content||!value.version||!value.hash)throw hqError('hq_skill_resource_missing');
- return {...value,connected:id==='sales-marketing',tools:id==='sales-marketing'?['public-source-read']:[]};
+ return {...value};
 }
-export function skillCatalogue(){return Object.keys(SKILLS).map(id=>{const s=loadSkill(id);return {id,label:SKILLS[id],version:s.version,hash:s.hash,source:s.source,status:s.connected?'available':'not_connected'};});}
+export function skillCatalogue(){return Object.keys(SKILLS).map(id=>{const s=loadSkill(id);return {id,label:SKILLS[id],version:s.version,hash:s.hash,source:s.source};});}

@@ -2,6 +2,7 @@ import {chromium,request} from 'playwright';
 import assert from 'node:assert/strict';
 import {readFile,writeFile} from 'node:fs/promises';
 import {randomUUID} from 'node:crypto';
+import {sampleCenters} from './center-fixtures.mjs';
 const cfg=JSON.parse(await readFile('/tmp/hana-hq-local-env.json','utf8'));
 const users=JSON.parse(await readFile('/tmp/hana-hq-local-users.json','utf8'));
 const transport=await request.newContext({ignoreHTTPSErrors:false,...(process.env.HTTPS_PROXY?{proxy:{server:process.env.HTTPS_PROXY}}:{})});
@@ -20,7 +21,7 @@ try{
  await signIn();
  const root=page.locator('#office-focus');await root.getByRole('heading',{name:'HANA BUSINESS HQ｜企業經營總部',exact:true}).waitFor();
  const daily=page.locator('#hana-daily-agenda');if(await daily.isVisible())await daily.getByRole('button',{name:'關閉今日待辦',exact:true}).click();
- assert.equal(await root.getByLabel('處理方式',{exact:true}).isVisible(),false);
+ assert.equal(await root.getByLabel('處理方式',{exact:true}).isVisible(),true);
  await root.getByRole('button',{name:'核對公司來源並建立商機草稿',exact:true}).waitFor();
  await root.locator('.hq-results').getByRole('heading',{name:'Mozilla',exact:true}).waitFor();
  const goal='瀏覽器實際持久化與審核驗證 '+randomUUID();
@@ -41,15 +42,55 @@ try{
  assert.equal(await root.getByLabel('下次追蹤：Mozilla',{exact:true}).inputValue(),future);
  await row.getByText('狀態：待 HANA 審核',{exact:true}).waitFor();
  page.once('dialog',d=>d.accept());await row.getByRole('button',{name:'退回這批草稿',exact:true}).click();await row.getByText('狀態：已退回',{exact:true}).waitFor();
- await row.getByRole('button',{name:'補齊來源或連線後重試',exact:true}).click();await row.getByText('狀態：待 HANA 審核',{exact:true}).waitFor({timeout:30000});
+ await row.getByRole('button',{name:'連線恢復後重試',exact:true}).click();await row.getByText('狀態：待 HANA 審核',{exact:true}).waitFor({timeout:30000});
  page.once('dialog',d=>d.accept());await row.getByRole('button',{name:'核准這批內部草稿',exact:true}).click();await row.getByText('狀態：內部核准・未寄送',{exact:true}).waitFor();
  await page.locator('nav.tiles [data-view=church]').click();await root.getByRole('heading',{name:'教會工作',exact:true}).waitFor();assert.equal(await root.locator('.business-hq').isVisible(),false);assert.equal(await root.locator('.hq-results').isVisible(),false);assert.equal(await root.getByLabel('新增雲端工作',{exact:true}).inputValue(),'');
  await entry.click();await root.locator('.hq-results').getByRole('heading',{name:'Mozilla',exact:true}).waitFor();
  await page.locator('#office-logout').click();await page.locator('#office-private').waitFor({state:'hidden'});assert.equal(await root.textContent(),'');assert.equal(await page.evaluate(()=>Object.keys(sessionStorage).some(k=>k.startsWith('hana-hq-request:'))),false);
  await signIn();await root.locator('.hq-results').getByRole('heading',{name:'Mozilla',exact:true}).waitFor();await row.getByText('狀態：內部核准・未寄送',{exact:true}).waitFor();
- await page.setViewportSize({width:820,height:1000});await page.screenshot({path:'test-artifacts/hq-real-browser-desktop.png',fullPage:true});assert.deepEqual(errors,[]);
- await writeFile('test-artifacts/hq-real-browser.json',JSON.stringify({tested_at:new Date().toISOString(),auth:'real isolated Supabase Auth',persistence:'real PostgreSQL through PostgREST',business_api_mocked:false,viewports:[320,390,820],checks:['B2B intake','actual source read','single domain record','download','reload','reject and retry with history','approve without sending','Church isolation','logout cleanup','real re-login'],passed:true},null,2));
- console.log('PASS: real browser intake, source read, persisted reload/re-login, human review/retry/export, Church isolation and 320/390/820 layouts.');
+ const viewportChecks=[],centerChecks=[];
+ const picker=root.getByLabel('處理方式',{exact:true});
+ const dimensions=[{width:360,height:800},{width:390,height:844},{width:412,height:915},{width:1280,height:900}];
+ for(const viewport of dimensions){
+  await page.setViewportSize(viewport);
+  for(const id of ['sales-marketing',...Object.keys(sampleCenters)]){
+   await picker.selectOption(id);
+   assert.equal(await root.getByLabel('產業',{exact:true}).isVisible(),id==='sales-marketing');
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),id+' horizontal overflow '+viewport.width);
+   if(id==='sales-marketing'||viewport.width!==390)continue;
+   const {facts}=sampleCenters[id];
+   const title='瀏覽器中心驗收 '+id;
+   await root.getByLabel('中心任務目標',{exact:true}).fill(title);
+   for(const [key,value] of Object.entries(facts)){
+    const input=root.locator('[name=hq_'+key+']');
+    if(await input.evaluate(node=>node.tagName==='SELECT'))await input.selectOption(String(value));
+    else await input.fill(String(value));
+   }
+   await root.getByRole('button',{name:'執行中心任務',exact:true}).click();
+   const result=root.locator('.hq-run').filter({has:page.getByRole('heading',{name:title,exact:true})});
+   await result.getByText('狀態：待 HANA 審核',{exact:true}).waitFor();
+   await result.getByText('來源、工具與版本紀錄',{exact:true}).click();
+   if(id==='research-development')await result.getByRole('link',{name:/fda\.gov/}).waitFor();
+   await result.getByLabel('審核意見：'+title).fill('瀏覽器合成驗收');
+   page.once('dialog',d=>d.accept());await result.getByRole('button',{name:'核准這批內部草稿',exact:true}).click();
+   await result.getByText('狀態：內部核准・未寄送',{exact:true}).waitFor();
+   await result.getByText(/瀏覽器合成驗收/).waitFor();
+   centerChecks.push(id);
+  }
+  const image='hq-centers-'+viewport.width+'x'+viewport.height+'.png';
+  await page.screenshot({path:'test-artifacts/'+image,fullPage:false});viewportChecks.push({...viewport,image});
+ }
+ await picker.selectOption('financial-management');
+ await root.getByRole('button',{name:'建立新的中心任務',exact:true}).click();
+ await root.getByLabel('中心任務目標',{exact:true}).fill('瀏覽器缺漏驗收');
+ await root.locator('[name=hq_revenue]').fill('');
+ await root.getByRole('button',{name:'執行中心任務',exact:true}).click();
+ const blockedRow=root.locator('.hq-run').filter({has:page.getByRole('heading',{name:'瀏覽器缺漏驗收',exact:true})});
+ await blockedRow.getByText('狀態：受阻',{exact:true}).waitFor();
+ await blockedRow.getByText('缺少輸入：情境收入',{exact:true}).waitFor();
+ await page.screenshot({path:'test-artifacts/hq-real-browser-desktop.png',fullPage:true});assert.deepEqual(errors,[]);
+ await writeFile('test-artifacts/hq-real-browser.json',JSON.stringify({tested_at:new Date().toISOString(),auth:'real isolated Supabase Auth',persistence:'real PostgreSQL through PostgREST',business_api_mocked:false,viewports:viewportChecks,checks:['B2B intake','actual source read','single domain record','download','reload','reject and retry with history','approve without sending','Church isolation','logout cleanup','real re-login','blocked input'],centerChecks:['sales-marketing',...centerChecks],passed:true},null,2));
+ console.log('PASS: seven authenticated centers, evidence and reviews; 360×800, 390×844, 412×915 and 1280×900 switching and layout.');
 }finally{await browser.close();await transport.dispose();}
 
 // Exercise the production Social Editor module against the same isolated
