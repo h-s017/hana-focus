@@ -5,7 +5,7 @@ import {businessHQ} from '../../supabase/functions/hana-automation/hq.mjs';
 import {control} from '../../supabase/functions/hana-automation/control.mjs';
 import {sampleCenters} from '../business-hq/center-fixtures.mjs';
 
-function fixture({finishFailure,sourceReader,readCalendar,readFocus}={}){
+function fixture({finishFailure,sourceReader,readCalendar,readFocus,readSlots,readOrder}={}){
  const rows=new Map(),owners=new Map(['a','b'].map(name=>[name,randomUUID()]));
  let executions=0;
  const store={
@@ -30,8 +30,9 @@ function fixture({finishFailure,sourceReader,readCalendar,readFocus}={}){
   },
  };
  const handler=control({
-  authenticate:async token=>({id:owners.get(token),app_metadata:{hana_office_access:owners.has(token)}}),
-  businessHQ:businessHQ({store,sourceReader,readCalendar,readFocus,now:()=>new Date('2026-12-04T12:00:00Z')})
+  authenticate:async token=>({id:owners.get(token),app_metadata:{hana_office_access:owners.has(token),hana_reservation_read_access:token==='a'}}),
+  businessHQ:businessHQ({store,sourceReader,readCalendar,readFocus,readSlots,readOrder,
+   orderConfigured:user=>user?.app_metadata?.hana_reservation_read_access===true,now:()=>new Date('2026-12-04T12:00:00Z')})
  });
  const call=(body,account='a')=>handler(new Request('https://isolated.invalid',{method:'POST',headers:account?{Authorization:'Bearer '+account}:{},body:JSON.stringify({workspace:'work',...body})}));
  return {call,rows,count:()=>executions};
@@ -98,4 +99,26 @@ test('operations preserves usable output and records a blocked calendar when pri
  assert.equal(row.output.deliverables[0].overload_hours,3);
  assert.equal(row.sources[0].provider,'HANA WORK');
  assert.match(row.output.blockers[0],/calendar_authorization_required/);
+});
+
+test('operations reads slot capacity and gates order lookup on the existing trusted entitlement',async()=>{
+ let orderCalls=0;
+ const {call,rows}=fixture({
+  readSlots:async()=>[
+   {date:'2026-12-10',status:'開放',capacity:10,booked:4,unit:'位'},
+   {date:'2026-12-11',status:'開放',capacity:3,booked:1,unit:'組'},
+   {date:'2026-12-12',status:'關閉',capacity:10,booked:2,unit:'位'},
+  ],
+  readOrder:async(_user,id)=>{orderCalls++;return {id,status:'fixture',booked_quantity:2};},
+ });
+ const request=requestFor('operations-management',{...sampleCenters['operations-management'].facts,include_reservations:true,reservation_order_id:'synthetic-booking'});
+ assert.equal((await (await call(request,'a')).json()).status,'review');
+ assert.equal((await (await call(request,'b')).json()).status,'review');
+ assert.equal(orderCalls,1);
+ const [allowed,denied]=rows.values();
+ const result=allowed.output.deliverables[0];
+ assert.deepEqual(result.reservation_capacity.open_capacity_by_unit,[{unit:'位',seats:6},{unit:'組',seats:2}]);
+ assert.equal(result.reservation_order.booked_quantity,2);
+ assert.equal(denied.output.deliverables[0].reservation_order,null);
+ assert.equal(denied.output.completion,'partial');
 });

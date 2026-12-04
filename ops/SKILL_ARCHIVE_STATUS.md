@@ -5,7 +5,7 @@
 | Skill | 現行版本 | 執行狀態 |
 | --- | --- | --- |
 | corporate-strategy | 1.1.0 | 規則式方案比較、90 日計畫、AI BOARD 人工交接與同一使用者回填 |
-| operations-management | 1.0.0 | 工作量、期限與衝突檢查。HANA WORK 專案唯讀，日曆按帳號檢查原 OAuth 授權 |
+| operations-management | 1.0.0 | 工作量、期限、衝突與預約名額。HANA WORK 專案唯讀，日曆及訂單按既有帳號授權 |
 | sales-marketing | 1.1.0 | 公開來源、交通部旅宿登記、CRM 去重、提案及私人 Social Editor 文稿驗收。搜尋及模型按正式設定顯示 |
 | people-management | 1.0.0 | 合作夥伴、責任、履約檢查點與驗收草稿 |
 | research-development | 1.1.0 | 查核授權公開頁面、發布者與指定版次文字，保留分類及限制 |

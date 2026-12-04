@@ -165,6 +165,9 @@ try {
  await page.screenshot({ path: 'test-artifacts/social-editor-isolated.png', fullPage: true });
  await page.goto(cfg.url+'/workspace.html#business-hq');
  const hq=page.locator('#office-focus');
+ const closeAgenda=page.getByRole('button',{name:'關閉今日待辦',exact:true});
+ try{await closeAgenda.waitFor({state:'visible',timeout:1500});}catch(error){if(error.name!=='TimeoutError')throw error;}
+ if(await closeAgenda.isVisible())await closeAgenda.click();
  await hq.getByRole('button',{name:'讀取私人文稿索引',exact:true}).click();
  await hq.getByText(new RegExp(titleA)).waitFor();
  assert.equal(await hq.getByText(new RegExp(titleB)).count(),0);

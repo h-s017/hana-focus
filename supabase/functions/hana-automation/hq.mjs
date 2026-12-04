@@ -37,8 +37,8 @@ function opportunity(candidate,source,input,skill){
 function unverified(candidate,reason){return {...candidate,source_checked_at:null,evidence_excerpt_or_summary:candidate.manual_excerpt||null,evidence:candidate.manual_excerpt?[{url:candidate.source_url,excerpt:candidate.manual_excerpt,verified:false,kind:'user_supplied_unverified'}]:[],fit_reason:'來源未經工具查核：'+reason,fit_score:null,score_components:null,stage:'identified',draft:null,public_business_contact:null,next_followup_at:null};}
 /** @typedef {ReturnType<typeof import('./hq-discovery.mjs').publicBusinessDiscovery>} PublicBusinessDiscovery */
 /** @typedef {ReturnType<typeof import('./hq-analysis.mjs').businessAnalysis>} BusinessAnalysis */
-export function businessHQ({store,sourceReader,now=()=>new Date(),discovery=/** @type {PublicBusinessDiscovery|null} */ (null),tourism=/** @type {ReturnType<typeof import('./hq-national-research.mjs').tourismDiscovery>|null} */ (null),analyze=/** @type {BusinessAnalysis} */ (null),recordDiscovery=/** @type {((owner:string,count:number,provider:string)=>Promise<void>)|null} */ (null),readFocus=/** @type {((owner:string)=>Promise<any[]>)|null} */ (null),readCalendar=/** @type {((owner:string,month:string)=>Promise<any[]>)|null} */ (null),calendarConfigured=/** @type {(owner:string)=>boolean} */ (()=>false)}){
- return async (owner,body)=>{
+export function businessHQ({store,sourceReader,now=()=>new Date(),discovery=/** @type {PublicBusinessDiscovery|null} */ (null),tourism=/** @type {ReturnType<typeof import('./hq-national-research.mjs').tourismDiscovery>|null} */ (null),analyze=/** @type {BusinessAnalysis} */ (null),recordDiscovery=/** @type {((owner:string,count:number,provider:string)=>Promise<void>)|null} */ (null),readFocus=/** @type {((owner:string)=>Promise<any[]>)|null} */ (null),readCalendar=/** @type {((owner:string,month:string)=>Promise<any[]>)|null} */ (null),calendarConfigured=/** @type {(owner:string)=>boolean} */ (()=>false),readSlots=/** @type {(()=>Promise<any[]>)|null} */ (null),readOrder=/** @type {((principal:any,id:string)=>Promise<any>)|null} */ (null),orderConfigured=/** @type {(principal:any)=>boolean} */ (()=>false)}){
+ return async (owner,body,principal=null)=>{
   if(body.workspace!=='work')throw hqError('hq_work_only');
   if(body.action==='hq_catalog'){
    const sourceReady=sourceReader?.available===true,searchReady=discovery?.available===true;
@@ -47,7 +47,7 @@ export function businessHQ({store,sourceReader,now=()=>new Date(),discovery=/** 
     const center=Object.hasOwn(internalCenters,s.id)?internalCenters[s.id]:null;
     const tools=center
      ?{[center.tool]:'available',...(s.id==='research-development'?{'public-source-read':sourceReady?'configured':'blocked'}:{}),
-      ...(s.id==='operations-management'?{'focus-work-read':readFocus?'available':'blocked','google-calendar-readonly':readCalendar&&calendarConfigured(owner)?'configured':'blocked'}:{}),
+      ...(s.id==='operations-management'?{'focus-work-read':readFocus?'available':'blocked','google-calendar-readonly':readCalendar&&calendarConfigured(owner)?'configured':'blocked','reservation-slots-read':readSlots?'available':'blocked','reservation-order-read':readOrder&&orderConfigured(principal)?'configured':'blocked'}:{}),
       ...(s.id==='corporate-strategy'?{'ai-board':'manual_handoff'}:{})}
      :{'public-source-read':sourceReady?'configured':'blocked',search:searchReady?'configured':'blocked','taiwan-tourism':tourism?.available?'configured':'blocked','editorial-private-read':store.hqEditorial?'available':'blocked','generated-business-analysis':analyze?'configured':'blocked'};
     const executionMode=s.id==='research-development'?'public_url_read':center?'rules':'public_url_read_and_rules';
@@ -117,7 +117,8 @@ export function businessHQ({store,sourceReader,now=()=>new Date(),discovery=/** 
    let result;
    try{
     result=await internalReview(skill,input,{claim,readRun,sourceReader,now,
-     readFocus:readFocus?()=>readFocus(owner):null,readCalendar:readCalendar?month=>readCalendar(owner,month):null});
+     readFocus:readFocus?()=>readFocus(owner):null,readCalendar:readCalendar?month=>readCalendar(owner,month):null,
+     readSlots,readOrder:readOrder&&orderConfigured(principal)?id=>readOrder(principal,id):null});
    }catch{
     result={state:'failed',error_code:'hq_review_execution_failed',sources:[],opportunities:[],
      tool_results:[{tool:internalCenters[skill.id].tool,status:'failed',error_code:'hq_review_execution_failed'}],

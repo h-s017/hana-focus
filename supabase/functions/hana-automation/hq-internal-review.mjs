@@ -33,7 +33,8 @@ export const internalCenters = {
    field('deadline','區間截止日（台北）','date'),field('bottleneck','已知瓶頸','textarea'),
    optional('work_items','工作清單，每行填「工作｜工時｜截止日 YYYY-MM-DD」','textarea'),
    optional('inventory','庫存、採購與供應商例外','textarea'),
-   optional('include_focus','讀取此帳號 HANA WORK 現行專案','checkbox'),optional('calendar_month','讀取 Google Calendar 的月份（台北）','month')
+   optional('include_focus','讀取此帳號 HANA WORK 現行專案','checkbox'),optional('calendar_month','讀取 Google Calendar 的月份（台北）','month'),
+   optional('include_reservations','讀取公開課程場次及預約名額','checkbox'),optional('reservation_order_id','已授權查詢的預約訂單編號')
   ],
  },
  'people-management': {
@@ -137,13 +138,13 @@ async function strategy(f,{claim,readRun,now}) {
  },{sources:board.result?[{kind:'manual_agent_handoff',provider:'HANA AI BOARD',run_id:board.handoff_run_id,checked_at:now().toISOString(),verified:false}]:[]});
 }
 
-async function operations(f,{readFocus,readCalendar,now}) {
+async function operations(f,{readFocus,readCalendar,readSlots,readOrder,now}) {
  const workItems=f.work_items?boundedRows(f.work_items,3,([name,hours,due])=>{
   if(!/^\d+(\.\d{1,2})?$/.test(hours)||!day(due)||+hours>1e6)return null;
   return {name,hours:Number(hours),due};
  }):[];
  if(!workItems)return blocked('invalid_work_items','請核對工作清單格式、工時及截止日。');
- if(!workItems.length&&!f.include_focus&&!f.calendar_month)return blocked('operations_scope_missing','請填入至少一筆工作，或選擇已授權的專案、日曆來源。');
+ if(!workItems.length&&!f.include_focus&&!f.calendar_month&&!f.include_reservations&&!f.reservation_order_id)return blocked('operations_scope_missing','請填入至少一筆工作，或選擇已授權的專案、日曆或預約來源。');
  const sources=[],trace=[],constraints=[],projects=[],calendarConflicts=[];
  const asOf=localDay(now());
  if(f.include_focus){
@@ -171,6 +172,32 @@ async function operations(f,{readFocus,readCalendar,now}) {
    trace.push({tool:'google-calendar-readonly',status:'verified',count:busy.length});
   }catch(error){constraints.push('Google Calendar 讀取受阻（'+(error.code||'calendar_unavailable')+'）。');trace.push({tool:'google-calendar-readonly',status:'blocked'});}
  }
+ let reservationCapacity=null,orderStatus=null;
+ if(f.include_reservations){
+  try{
+   if(!readSlots)throw hqError('reservation_inventory_unavailable');
+   const slots=(await readSlots()).filter(slot=>slot.date>=asOf&&slot.date<=f.deadline);
+   if(slots.some(slot=>!day(slot.date)||!['開放','關閉'].includes(slot.status)||slot.booked<0||slot.capacity<0))throw hqError('reservation_inventory_unavailable');
+   const open=slots.filter(slot=>slot.status==='開放');
+   reservationCapacity={sessions:slots.length,public_open_sessions:open.length,full_sessions:open.filter(slot=>slot.booked>=slot.capacity).length,
+    overbooked_sessions:slots.filter(slot=>slot.booked>slot.capacity).length,open_capacity_by_unit:[]};
+   const available=new Map();
+   for(const slot of open)available.set(slot.unit,(available.get(slot.unit)||0)+Math.max(0,slot.capacity-slot.booked));
+   reservationCapacity.open_capacity_by_unit=[...available].map(([unit,seats])=>({unit,seats}));
+   sources.push({kind:'public_read',provider:'HANA 預約公開場次',records:slots.length,checked_at:now().toISOString(),verified:true});
+   trace.push({tool:'reservation-slots-read',status:'verified',count:slots.length});
+  }catch{constraints.push('無法核對公開課程場次及剩餘名額。');trace.push({tool:'reservation-slots-read',status:'blocked'});}
+ }
+ if(f.reservation_order_id){
+  try{
+   if(!readOrder)throw hqError('reservation_read_access_required');
+   if(!/^[A-Za-z0-9_-]{1,80}$/.test(f.reservation_order_id))throw hqError('invalid_reservation_order');
+   orderStatus=await readOrder(f.reservation_order_id);
+   if(!orderStatus)throw hqError('reservation_order_not_found');
+   sources.push({kind:'private_read',provider:'HANA 預約訂單',records:1,checked_at:now().toISOString(),verified:true});
+   trace.push({tool:'reservation-order-read',status:'verified',count:1});
+  }catch(error){constraints.push('預約訂單唯讀核對受阻（'+(error.code||'reservation_read_unavailable')+'）。');trace.push({tool:'reservation-order-read',status:'blocked'});}
+ }
  if(constraints.length&&!sources.length&&!workItems.length)return blocked('operations_sources_unavailable',constraints.join(' '),{trace});
  const load=Math.round(workItems.filter(row=>row.due<=f.deadline).reduce((sum,row)=>sum+row.hours,0)*100)/100;
  return success({
@@ -179,6 +206,7 @@ async function operations(f,{readFocus,readCalendar,now}) {
   overdue:workItems.filter(row=>row.due<asOf),outside_window:workItems.filter(row=>row.due>f.deadline),
   focus_due:projects.filter(row=>row.due_at&&localDay(new Date(row.due_at))<=f.deadline).slice(0,30),
   hours_scope:'估算僅計入有填工時且在期限內的工作。',calendar_conflicts:calendarConflicts,
+  reservation_capacity:reservationCapacity,reservation_order:orderStatus,
   inventory_exceptions:f.inventory||null,next:'先確認期限內超載、逾期及日曆衝突，再設定責任人。',
  },{sources,trace,blockers:constraints});
 }
@@ -264,7 +292,7 @@ export async function internalReview(skill,input,context) {
  const state=result.code?'blocked':'review';
  const sources=result.sources||[], toolResults=result.trace||[];
  const mode=sources.some(source=>source.kind==='private_read')?'authorized_private_read'
-  :id==='research-development'&&sources.length?'public_url_read':'rules';
+  :(sources.some(source=>source.kind==='public_read')||(id==='research-development'&&sources.length))?'public_url_read':'rules';
  return {state,error_code:result.code||null,sources,opportunities:[],
   tool_results:[...toolResults,{tool:center.tool,status:state==='review'?'completed':'blocked',error_code:result.code||null}],
   output:{goal:input.goal,center_id:id,skill_id:id,skill_version:skill.version,skill_hash:skill.hash,

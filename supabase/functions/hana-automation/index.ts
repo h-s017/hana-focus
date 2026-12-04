@@ -54,7 +54,7 @@ const hq=businessHQ({
  readFocus:async owner=>{
   const snapshot=await store.focusSnapshot(owner);
   const versions=new Map<string,string>(snapshot.projects.filter((p:{workspace:string})=>p.workspace==='work').map((p:{id:string;active_version_id:string})=>[p.id,p.active_version_id]));
-  return snapshot.tasks.filter((t:{project_id:string;version_id:string;work_state:string})=>versions.has(t.project_id)&&versions.get(t.project_id)===t.version_id&&t.work_state!=='completed')
+  return snapshot.tasks.filter((t:{project_id:string;version_id:string;work_state:string;scope_status:string;parent_task_id:string|null})=>versions.has(t.project_id)&&versions.get(t.project_id)===t.version_id&&t.work_state!=='done'&&t.scope_status!=='out_of_scope'&&!t.parent_task_id)
    .map((t:{id:string;title:string;due_at:string|null;work_state:string})=>({id:t.id,title:t.title,due_at:t.due_at,state:t.work_state}));
  },
  calendarConfigured:owner=>googleConfigured()&&owner===monthlyOptions.ownerId,
@@ -62,6 +62,13 @@ const hq=businessHQ({
   const bounds=monthBounds(month);
   return (await hqCalendar(owner,bounds.start,bounds.end)).events;
  }:null,
+ readSlots:()=>reservationInventory(),
+ orderConfigured:user=>reservations.configured&&reservations.permitted(user),
+ readOrder:async(user,id)=>{
+  const order=await reservations.find(user,id);
+  return order?{id:order.id,status:order.status,cancellation_status:order.cancellation_status,
+   booked_quantity:order.quantity,recorded_paid_at:order.paid_at}:null;
+ },
 });
 const controls=control({businessHQ:hq,googleSyncOAuth:googleSync,calendarSync,canvaOAuth:canva,googleOAuth:google,store,authenticate,connector,readiness,calendarPreview:calendar,booking:bookingService({store,reservations}),reservations,monthly,focus});
 // This function performs its own per-request Auth validation; the NT$0 cron runs SQL locally.
