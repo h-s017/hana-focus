@@ -20,6 +20,7 @@ import {publicBusinessDiscovery} from './hq-discovery.mjs';
 import {businessAnalysis} from './hq-analysis.mjs';
 import {hqStore} from './hq-store.mjs';
 import {publicSourceReader} from './hq-source.mjs';
+import {tourismDiscovery,tourismOrigin} from './hq-national-research.mjs';
 import {monthBounds} from '../../../js/monthly-calendar.mjs';
 const env=(name:string)=>Deno.env.get(name)||'';
 const {store,authenticate}=automationStore({url:env('SUPABASE_URL'),service:env('SUPABASE_SERVICE_ROLE_KEY')});
@@ -42,12 +43,14 @@ const syncEnabled=env('HANA_CALENDAR_SYNC_ENABLED')==='true';
 const googleSync=syncEnabled?googleOAuth({...monthlyOptions,sync:true}):null;
 const calendarSync=calendarSyncService({ownerId:env('GOOGLE_CALENDAR_OWNER_ID'),store,enabled:syncEnabled,google:googleSyncApi(monthlyOptions),reservations:reservationSyncApi({token:env('RESERVATION_SYNC_TOKEN')})});
 const hqCalendar=googleConfigured()?calendarSources({...monthlyOptions,includeReservations:false}):null;
+const hqPublicSources=publicSourceReader({allowedHosts:env('HANA_HQ_SOURCE_HOSTS').split(',').map(s=>s.trim()).filter(Boolean)});
 const hq=businessHQ({
  store:hqStore({url:env('SUPABASE_URL'),service:env('SUPABASE_SERVICE_ROLE_KEY')}),
- sourceReader:publicSourceReader({allowedHosts:env('HANA_HQ_SOURCE_HOSTS').split(',').map(s=>s.trim()).filter(Boolean)}),
+ sourceReader:hqPublicSources,
+ tourism:hqPublicSources.allows(tourismOrigin)?tourismDiscovery():null,
  discovery:publicBusinessDiscovery({enabled:env('HANA_HQ_DISCOVERY_ENABLED')==='true',apiKey:env('BRAVE_SEARCH_API_KEY')}),
  analyze:businessAnalysis(agentProvider({enabled:env('HANA_HQ_ANALYSIS_ENABLED')==='true',apiKey:env('OPENAI_API_KEY'),model:env('HANA_HQ_ANALYSIS_MODEL')})),
- recordDiscovery:async(owner,count)=>{await store.event(owner,'Business HQ',null,null,'hq_discovery_completed',{candidate_count:count,provider:'brave',external_delivery:false});},
+ recordDiscovery:async(owner,count,provider)=>{await store.event(owner,'Business HQ',null,null,'hq_discovery_completed',{candidate_count:count,provider,external_delivery:false});},
  readFocus:async owner=>{
   const snapshot=await store.focusSnapshot(owner);
   const versions=new Map<string,string>(snapshot.projects.filter((p:{workspace:string})=>p.workspace==='work').map((p:{id:string;active_version_id:string})=>[p.id,p.active_version_id]));

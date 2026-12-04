@@ -163,6 +163,18 @@ try {
  await assertHistory();
  assert.deepEqual(errors, []);
  await page.screenshot({ path: 'test-artifacts/social-editor-isolated.png', fullPage: true });
+ await page.goto(cfg.url+'/workspace.html#business-hq');
+ const hq=page.locator('#office-focus');
+ await hq.getByRole('button',{name:'讀取私人文稿索引',exact:true}).click();
+ await hq.getByText(new RegExp(titleA)).waitFor();
+ assert.equal(await hq.getByText(new RegExp(titleB)).count(),0);
+ await hq.getByRole('button',{name:'建立文稿審核',exact:true}).click();
+ const editorial=hq.locator('.hq-run').filter({has:page.getByRole('heading',{name:'文稿審核｜'+titleA,exact:true})});
+ await editorial.getByText('狀態：待 HANA 審核',{exact:true}).waitFor();
+ await editorial.getByText('已辨識七段文稿',{exact:true}).waitFor();
+ const foreign=await fetch(cfg.url+'/functions/v1/hana-automation',{method:'POST',headers:{Authorization:'Bearer '+users.b.access_token,'Content-Type':'application/json'},body:JSON.stringify({action:'hq_editorial_review',request_id:randomUUID(),workspace:'work',input:{workspace:'work',goal:'隔離來源存取測試',editorial_task_id:taskA}})});
+ assert.equal(foreign.status,404);
+ await page.screenshot({path:'test-artifacts/hq-editorial-review-isolated.png',fullPage:false});
  console.log('PASS: Social Editor isolated login, owner RLS, historical draft, seven segments, Canva link and review run.');
 } finally {
  await socialBrowser.close();

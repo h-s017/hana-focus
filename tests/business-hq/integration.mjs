@@ -6,6 +6,7 @@ import {hqStore} from '../../supabase/functions/hana-automation/hq-store.mjs';
 import {publicSourceReader} from '../../supabase/functions/hana-automation/hq-source.mjs';
 import {businessAnalysis} from '../../supabase/functions/hana-automation/hq-analysis.mjs';
 import {publicBusinessDiscovery} from '../../supabase/functions/hana-automation/hq-discovery.mjs';
+import {tourismDiscovery} from '../../supabase/functions/hana-automation/hq-national-research.mjs';
 import {automationStore} from '../../supabase/functions/hana-automation/store.mjs';
 import {exportOpportunities} from '../../js/business-hq.mjs';
 import {sampleCenters} from './center-fixtures.mjs';
@@ -159,5 +160,18 @@ assert.equal((await call(a,{action:'hq_publish'},409)).error,'hq_invalid_input')
 const anonymous=await fetch(cfg.url+'/functions/v1/hana-automation',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'hq_snapshot',workspace:'work'})});
 assert.equal(anonymous.status,401);
 pass('CENTER-GUARDS','Saved input blocker, no configured search or model, no delivery/payment/publishing action, anonymous rejection, and owner-scoped manual Board receipt.');
+const tourism=businessHQ({store:assistedStore,tourism:tourismDiscovery(),sourceReader:publicSourceReader({allowedHosts:['media.taiwan.net.tw']})});
+const criteria={industry:'旅宿',region:'全臺灣',services:'飯店與場域香氛合作',limit:2};
+const taiwan=await tourism(a.id,{action:'hq_discover',workspace:'work',criteria});
+assert.equal(taiwan.provider,'taiwan-tourism');
+assert.equal(taiwan.coverage.counties_scanned.length,22);
+assert.ok(taiwan.candidates.length,'Public hotel directory did not yield any verified candidate');
+const official=await tourism(a.id,{action:'hq_run',workspace:'work',request_id:randomUUID(),input:{workspace:'work',goal:'測試觀光署開放資料與 CRM',...criteria,companies:taiwan.candidates}});
+assert.equal(official.status,'review');
+const officialDetail=await call(a,{action:'hq_run_detail',run_id:official.run_id});
+assert.ok(officialDetail.run.skill_sources.some(source=>source.verified&&source.url.startsWith('https://media.taiwan.net.tw/')));
+assert.ok(officialDetail.run.skill_input.companies.every(candidate=>candidate.branch_key.startsWith('hotel_')));
+pass('TOURISM-OPEN-DATA','Official tourism archives scanned 22 counties, detail evidence was checked and the selected public records entered isolated CRM.');
 await mkdir('test-artifacts',{recursive:true});await writeFile('test-artifacts/hq-real-integration.json',JSON.stringify({tested_at:new Date().toISOString(),environment:'isolated PostgreSQL + Supabase Auth + PostgREST',production_modified:false,live_public_source:'https://www.mozilla.org/en-US/about/',source_checked_at:opportunity.source_checked_at,results},null,2));
-await writeFile('test-artifacts/hq-seven-center-integration.json',JSON.stringify({environment:'isolated PostgreSQL + Supabase Auth + PostgREST',centers:centerEvidence},null,2));
+await writeFile('test-artifacts/hq-seven-center-integration.json',JSON.stringify({environment:'isolated PostgreSQL + Supabase Auth + PostgREST',centers:centerEvidence,
+ tourism:{task_id:official.task_id,run_id:official.run_id,coverage:taiwan.coverage.counties_scanned.length,records_scanned:taiwan.coverage.records_scanned,source_urls:officialDetail.run.skill_sources.map(source=>source.url)}},null,2));

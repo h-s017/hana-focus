@@ -238,6 +238,21 @@ const runners={
  'corporate-strategy':strategy,'operations-management':operations,'people-management':partners,
  'research-development':research,'financial-management':finance,'business-systemization':systemization,
 };
+const expectedResults={
+ 'corporate-strategy':{market:'string',options:'array',leading_options:'array',actions:'array',board:'object'},
+ 'operations-management':{capacity_hours:'number',estimated_hours:'number',overload_hours:'number',calendar_conflicts:'array'},
+ 'people-management':{partner:'string',role:'string',acceptance_criteria:'array',responsibility:'array'},
+ 'research-development':{publisher:'string',version:'string',classification:'string',limitation:'string'},
+ 'financial-management':{currency:'string',basis:'string',contribution:'number',operating_result:'number'},
+ 'business-systemization':{process:'string',steps:'array',flow:'string',acceptance:'array',exception:'string'},
+};
+function checkDeliverable(id,deliverable){
+ for(const [key,type] of Object.entries(expectedResults[id])){
+  const value=deliverable?.[key];
+  const matches=type==='array'?Array.isArray(value):typeof value===type;
+  if(!matches||value===null||(type==='number'&&!Number.isFinite(value)))throw hqError('hq_review_schema_invalid');
+ }
+}
 
 export async function internalReview(skill,input,context) {
  const id=skill.id,center=internalCenters[id];
@@ -245,6 +260,7 @@ export async function internalReview(skill,input,context) {
  const result=missing.length
   ?{code:'input_incomplete',blockers:missing.map(spec=>'缺少輸入：'+spec.label)}
   :await runners[id](input.facts,context);
+ if(!result.code)checkDeliverable(id,result.deliverable);
  const state=result.code?'blocked':'review';
  const sources=result.sources||[], toolResults=result.trace||[];
  const mode=sources.some(source=>source.kind==='private_read')?'authorized_private_read'

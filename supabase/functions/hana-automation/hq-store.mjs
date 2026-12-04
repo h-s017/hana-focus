@@ -45,6 +45,12 @@ export function hqStore({url,service,fetcher=fetch}){
    const latest={};for(const row of rows){const key=row.skill_id+'@'+row.skill_hash;latest[key]??=row.finished_at;}
    return latest;
   },
+  hqEditorial(owner,id){
+   return read('hana_tasks',{owner_id:'eq.'+owner,source_system:'eq.chatgpt_automation',
+    or:'(project.like.HANA Social Editor*,project.eq.Hana B2B 長文審核稿)',result:'not.is.null',
+    ...(id?{id:'eq.'+id,select:'id,project,title,status,result,created_at',limit:'1'}:
+     {select:'id,project,title,status,created_at',order:'created_at.desc',limit:'20'})});
+  },
   hqReview:(o,r,d,n)=>rpc('hana_hq_review',{p_owner:o,p_run:r,p_decision:d,p_note:n}),
   hqFollowup:(o,id,revision,next)=>rpc('hana_hq_followup',{p_owner:o,p_id:id,p_revision:revision,p_next:next}),
   hqTrack:(o,id,revision,stage,note)=>rpc('hana_hq_track',{p_owner:o,p_id:id,p_revision:revision,p_stage:stage,p_note:note})

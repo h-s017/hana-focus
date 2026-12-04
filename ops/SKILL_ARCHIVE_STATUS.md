@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | corporate-strategy | 1.1.0 | 規則式方案比較、90 日計畫、AI BOARD 人工交接與同一使用者回填 |
 | operations-management | 1.0.0 | 工作量、期限與衝突檢查。HANA WORK 專案唯讀，日曆按帳號檢查原 OAuth 授權 |
-| sales-marketing | 1.1.0 | 既有公開來源查核、CRM 去重、提案與人工審核。搜尋及模型按正式設定顯示 |
+| sales-marketing | 1.1.0 | 公開來源、交通部旅宿登記、CRM 去重、提案及私人 Social Editor 文稿驗收。搜尋及模型按正式設定顯示 |
 | people-management | 1.0.0 | 合作夥伴、責任、履約檢查點與驗收草稿 |
 | research-development | 1.1.0 | 查核授權公開頁面、發布者與指定版次文字，保留分類及限制 |
 | financial-management | 1.1.0 | 成本、貢獻毛利、損益、報價及收款差額試算。四種金額各自保存 |
@@ -35,4 +35,4 @@ HANA ART DIRECTOR 與 HANA AI BOARD 保留既有插件或角色資源。此清�
 - `office-release-readiness.yml` 的 PR #9 單次檢查由持續發布閘門接替。原始授權及工作流歷史保留於 Git。
 - `pwa-validate.yml` 的靜態檢查納入整合驗證。
 - 六頁 Social Editor 歷史資料與診斷程式保留。手動診斷產物留在 Actions，取消來源檔 push 觸發及自動提交。既有 HQ 每日 08:00、20:00 排程配置未增加。
-- PR #56、#58、#59、#61、#62 的歷史分支保留。CRM、私人文稿狀態、分開保存四種財務金額、日曆唯讀邊界與董事會人工交接沿用現在的 API 和權限。舊資料表、背景工作者、排程及對外寫入部署流程仍待各自評估。
+- PR #56 與 #58 的交通部旅宿來源讀取併入按需公開研究。私人文稿驗收沿用正式 Social Editor 的資料來源及 owner 隔離。PR #59 的財務分類、#61 的日曆唯讀界線及 #62 的人工交接沿用現在的 API 與權限。五個歷史分支、舊資料表設計、背景工作者及排程仍可從 Git 歷史查閱。
