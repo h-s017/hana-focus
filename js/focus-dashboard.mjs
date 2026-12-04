@@ -1,4 +1,5 @@
-import {mountBusinessHQ} from './business-hq.mjs?v=business-hq-centers-20261204';
+import {mountRelationshipIntelligence} from './relationship-intelligence.mjs';
+import {mountBusinessHQ} from './business-hq.mjs?v=relationship-intelligence-v1';
 import {workStages,workStageText} from './work-stage.mjs';
 import {focusSummary,AGENT_ROLES} from './focus-domain.mjs';
 import {makeBackup,restoreBackup} from './focus-backup.mjs';
@@ -33,9 +34,10 @@ export function mountFocusDashboard(host,{db,owner,onRefresh=()=>{}}){
  const settings=el('details');settings.append(el('summary','進階服務設定'));const aiStatus=el('p');settings.append(aiStatus);
  const settingsLink=el('a','開啟 Supabase 安全服務端設定');settingsLink.href='https://supabase.com/dashboard/project/ihmvziqisputjnjkuhvm/functions';settingsLink.target='_blank';settingsLink.rel='noopener noreferrer';settings.append(settingsLink);
  const advanced=el('details');advanced.className='focus-advanced';advanced.append(el('summary','資料管理與進階設定'),migration,sourceBundle,settings);const threeAgents=el('div');threeAgents.id='hana-three-agents';threeAgents.hidden=!['work','agents'].includes(view);
- const hqHost=el('section'),legacyTools=el('details');legacyTools.append(el('summary','封存：舊版工具與執行紀錄'),threeAgents);advanced.append(legacyTools);
- host.replaceChildren(head,help,hqHost,controls,projectHint,projectSetup,status,taskForm,content,advanced);
+ const relationshipHost=el('section'),hqHost=el('section'),legacyTools=el('details');legacyTools.append(el('summary','封存：舊版工具與執行紀錄'),threeAgents);advanced.append(legacyTools);
+ host.replaceChildren(head,help,hqHost,relationshipHost,controls,projectHint,projectSetup,status,taskForm,content,advanced);
  hqController=mountBusinessHQ(hqHost,{db,owner,form:taskForm,titleInput:title,briefInput:brief,onModeChange:()=>{if(hqController)applyView();}});
+ const relationship=mountRelationshipIntelligence(relationshipHost,{db,onHandoff:()=>void load()});
  const agentController=mountThreeAgentConsole(threeAgents,{db});
  function download(text,name,mime='application/json;charset=utf-8'){const url=URL.createObjectURL(new Blob([text],{type:mime})),a=el('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
  async function invoke(body){const {data:value,error}=await db.functions.invoke('hana-automation',{body:{...body,request_id:crypto.randomUUID()}});if(error||value?.error){let code=value?.error;try{if(!code)code=(await error.context?.json())?.error;}catch{}throw Object.assign(Error(code||'request_unconfirmed'),{code});}return value;}
@@ -99,10 +101,13 @@ export function mountFocusDashboard(host,{db,owner,onRefresh=()=>{}}){
  function applyView(){
   const views={church:['已交辦工作','處理中','等我決定','全部工作與詳細操作','需要注意的任務衝突','執行與操作紀錄'],work:['已交辦工作','處理中','等我決定','全部工作與詳細操作','需要注意的任務衝突'],projects:['正在執行的專案','全部工作與詳細操作','文件與來源','同步狀態','執行與操作紀錄'],agents:['已交辦工作','處理中','等我決定','全部工作與詳細操作','需要注意的任務衝突'],reviews:['等我決定','日曆同步與課程審核','需要注意的任務衝突'],activity:['執行與操作紀錄'],calendar:['本週行事曆','日曆同步與課程審核']};
   const names=views[view],businessPage=view==='business-hq';
-  head.hidden=help.hidden=businessPage;
+  const relationshipPage=view==='relationship-intelligence'&&workspace==='work';
+  relationship.setActive(relationshipPage);
+  status.hidden=relationshipPage;
+  head.hidden=help.hidden=businessPage||relationshipPage;
   head.textContent=({work:'工作總覽',projects:'品牌專案',agents:'工作總覽',reviews:'需要我決定',activity:'執行紀錄',church:'教會工作',calendar:'日曆同步'})[view]||'工作總覽';
   help.textContent=({projects:'查看專案範圍、版本、素材、文件與執行紀錄。',reviews:'需要你決策的成果與衝突集中在這裡。',activity:'目前專案的操作紀錄。',church:'教會專案與商務工作分開保存。',calendar:'核對課程與行程同步狀態。'})[view]||'以經營目標交辦工作，查看實際成果、來源與需要你決定的事項。';
-  const isChurch=workspace==='church';autoLabel.hidden=isChurch||hqController.active;controls.hidden=businessPage||hqController.active;startLabel.hidden=endLabel.hidden=priorityLabel.hidden=hqController.active;createTask.textContent=hqController.active?(hqController.sales?'核對公司來源並建立商機草稿':'執行中心任務並送審'):isChurch?'新增教會工作':auto.checked?'加入工作並開始整理':'只記下這件事';title.placeholder=hqController.active?(hqController.sales?'例如：整理適合企業香氛合作的公司來源':'輸入本次中心工作目標'):isChurch?'例如：準備領會文稿':'例如：整理文慶雞沿革牆的待確認資料';projectSetup.hidden=hqController.active||!['work','projects','church','agents'].includes(view);projectHint.hidden=Boolean(projectId)||projectSetup.hidden;content.hidden=businessPage||(hqController.active&&['work','agents'].includes(view));legacyTools.hidden=isChurch;createTask.disabled=!projectId&&!hqController.active;
+  const isChurch=workspace==='church';autoLabel.hidden=isChurch||hqController.active;controls.hidden=businessPage||relationshipPage||hqController.active;startLabel.hidden=endLabel.hidden=priorityLabel.hidden=hqController.active;createTask.textContent=hqController.active?(hqController.sales?'核對公司來源並建立商機草稿':'執行中心任務並送審'):isChurch?'新增教會工作':auto.checked?'加入工作並開始整理':'只記下這件事';title.placeholder=hqController.active?(hqController.sales?'例如：整理適合企業香氛合作的公司來源':'輸入本次中心工作目標'):isChurch?'例如：準備領會文稿':'例如：整理文慶雞沿革牆的待確認資料';projectSetup.hidden=hqController.active||!['work','projects','church','agents'].includes(view);projectHint.hidden=Boolean(projectId)||projectSetup.hidden;content.hidden=businessPage||relationshipPage||(hqController.active&&['work','agents'].includes(view));legacyTools.hidden=isChurch;createTask.disabled=!projectId&&!hqController.active;
   const hqGoal=hqController.sales?'商機開發目標':'中心任務目標';
   titleLabel.firstChild.textContent=businessPage?hqGoal:'交辦什麼事？';
   title.setAttribute('aria-label',businessPage?hqGoal:'新增雲端工作');
@@ -114,12 +119,12 @@ export function mountFocusDashboard(host,{db,owner,onRefresh=()=>{}}){
  const viewChange=e=>{view=e.detail;hqController.setContext(workspace,view);applyView();if(['work','agents'].includes(view)&&workspace==='work')void agentController.load();};window.addEventListener('hana-focus-view',viewChange);
  async function reload(){const value=await invoke({action:'focus_snapshot'});if(disposed)return;data=value;render();onRefresh();}
  async function load(){await operate(async()=>{await reload();status.textContent='已更新雲端資料。';});}
- async function operate(fn){if(disposed||busy)return;busy=true;const v=++generation;for(const b of host.querySelectorAll('button'))b.disabled=true;try{await fn();}catch(error){if(!disposed&&v===generation){const messages={notion_authorization_required:'網站 Notion 唯讀連線尚未授權。請只在安全後台設定，不要貼金鑰。',backup_not_saved:'備份無法保存，已停止移轉，原資料保留。',backup_checksum_mismatch:'備份驗證失敗，未進行回復或匯入。',scope_or_version_required:'工作不在目前已確認範圍，已停止 Agent。'};status.textContent=messages[error.code]||'操作未確認成功。請先更新雲端資料並檢查同步／衝突紀錄後再重試；未清除原資料。';}}finally{busy=false;if(!disposed)for(const b of host.querySelectorAll('button'))b.disabled=false;createTask.disabled=!projectId&&!hqController.active;}}
+ async function operate(fn){if(disposed||busy)return;busy=true;const v=++generation;for(const b of host.querySelectorAll('button'))if(!relationshipHost.contains(b))b.disabled=true;try{await fn();}catch(error){if(!disposed&&v===generation){const messages={notion_authorization_required:'網站 Notion 唯讀連線尚未授權。請只在安全後台設定，不要貼金鑰。',backup_not_saved:'備份無法保存，已停止移轉，原資料保留。',backup_checksum_mismatch:'備份驗證失敗，未進行回復或匯入。',scope_or_version_required:'工作不在目前已確認範圍，已停止 Agent。'};status.textContent=messages[error.code]||'操作未確認成功。請先更新雲端資料並檢查同步／衝突紀錄後再重試；未清除原資料。';}}finally{busy=false;if(!disposed)for(const b of host.querySelectorAll('button'))if(!relationshipHost.contains(b))b.disabled=false;createTask.disabled=!projectId&&!hqController.active;}}
  projectSelect.onchange=()=>{projectId=projectSelect.value;if(data)render();};workspaceSelect.onchange=()=>{workspace=workspaceSelect.value;localStorage.setItem('hana-focus-active-workspace',workspace);document.documentElement.dataset.focusWorkspace=workspace;window.dispatchEvent(new CustomEvent('hana-workspace-request',{detail:workspace}));projectId='';hqController.setContext(workspace,view);if(data)render();};
  const change=event=>{workspace=event.detail;workspaceSelect.value=workspace;projectId='';hqController.setContext(workspace,view);if(data)render();};window.addEventListener('hana-workspace-changed',change);
  if(['work','agents'].includes(view)&&workspace==='work')void agentController.load();
  hqController.setContext(workspace,view);if(workspace==='work'&&view==='work')void hqController.load();
  const timer=setInterval(()=>{if(document.visibilityState==='visible'&&!busy&&!(host.contains(document.activeElement)&&['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)))void load();},30000);void load();
- return ()=>{disposed=true;generation++;clearInterval(timer);window.removeEventListener('hana-workspace-changed',change);window.removeEventListener('hana-focus-view',viewChange);data=null;hqController.dispose();agentController.dispose();host.replaceChildren();};
+ return ()=>{disposed=true;generation++;clearInterval(timer);window.removeEventListener('hana-workspace-changed',change);window.removeEventListener('hana-focus-view',viewChange);data=null;hqController.dispose();relationship.dispose();agentController.dispose();host.replaceChildren();};
 }
 

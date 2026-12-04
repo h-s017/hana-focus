@@ -1,0 +1,50 @@
+.relationship-intelligence[hidden],.relationship-intelligence [hidden]{display:none!important}
+.relationship-intelligence{--ri-rule:#deded6;--ri-soft:#f5f5ef;--ri-paper:#fff;--ri-ink:#283530;--ri-quiet:#59635d;color:var(--ri-ink);min-width:0;margin:1.5rem 0}
+.ri-heading{display:block;border-bottom:1px solid var(--ri-rule);padding:0 0 1rem}
+.ri-heading h2{font-family:Georgia,"Noto Serif TC",serif;font-size:clamp(1.8rem,5vw,2.6rem);font-weight:400;margin:.12rem 0 .4rem}
+.ri-heading p{margin:0;color:var(--ri-quiet)}
+.ri-heading p:first-child{font-size:.7rem;letter-spacing:.15em}
+.ri-nav,.ri-row{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}
+.ri-nav{padding:1rem 0 .5rem}
+.relationship-intelligence button{background:var(--ri-paper);color:var(--ri-ink);border:1px solid var(--ri-rule);border-radius:.5rem;padding:.55rem .75rem;max-width:100%;white-space:normal;font:inherit;cursor:pointer}
+.relationship-intelligence button:focus-visible,.relationship-intelligence summary:focus-visible,.relationship-intelligence input:focus-visible,.relationship-intelligence textarea:focus-visible,.relationship-intelligence select:focus-visible{outline:2px solid #537763;outline-offset:3px}
+.relationship-intelligence button[aria-current=page],.relationship-intelligence .ri-primary{background:var(--ri-ink);color:#fff;border-color:var(--ri-ink)}
+.relationship-intelligence button:disabled{opacity:.55;cursor:default}
+.ri-status{min-height:1.4em;margin:.25rem 0;color:var(--ri-quiet);overflow-wrap:anywhere}
+.ri-body{display:grid;gap:.8rem}
+.ri-panel{border:1px solid var(--ri-rule);border-radius:.7rem;background:var(--ri-paper);padding:clamp(.85rem,3vw,1.3rem);min-width:0}
+.ri-panel h3{margin:.1rem 0 .8rem;font-weight:550;overflow-wrap:anywhere}
+.ri-panel p,.ri-panel small,.ri-panel blockquote{overflow-wrap:anywhere}
+.ri-panel small{color:var(--ri-quiet)}
+.ri-panel label{display:flex;flex-direction:column;gap:.25rem;max-width:100%;min-width:0;flex:1;margin:.45rem 0;color:var(--ri-quiet);font-size:.85rem}
+.ri-panel label:has(input[type=checkbox]){flex-direction:row;align-items:start;gap:.45rem}
+.ri-panel input:not([type=checkbox]),.ri-panel textarea,.ri-panel select{width:100%;max-width:100%;min-width:0;margin:0;padding:.55rem .6rem;border:1px solid var(--ri-rule);border-radius:.45rem;background:#fff;color:var(--ri-ink);font:inherit;font-size:1rem}
+.ri-panel input[type=checkbox]{width:1rem;height:1rem;margin:.15rem .2rem 0 0;flex:none;order:-1}
+.ri-panel textarea{resize:vertical}
+.ri-panel details{margin:.55rem 0;padding:.4rem 0;border-bottom:1px solid var(--ri-rule)}
+.ri-panel details details{margin-left:.3rem}
+.ri-panel summary{cursor:pointer;font-weight:550;overflow-wrap:anywhere}
+.ri-panel pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:24rem;overflow-y:auto;padding:.75rem;background:var(--ri-soft);font-size:.85rem}
+.ri-panel blockquote{padding-left:.7rem;border-left:2px solid var(--ri-rule);margin:.4rem 0}
+.ri-panel fieldset{min-width:0;margin:.75rem 0;border:1px solid var(--ri-rule);border-radius:.45rem}
+.ri-filter,.ri-roles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.25rem .65rem}
+.ri-panel .ri-line{display:flex;gap:.35rem;flex-direction:column;padding:.5rem 0}
+.ri-line button{align-self:flex-start;text-align:left}
+.ri-map-anchor{display:inline-block;padding:.55rem 1rem;background:var(--ri-ink);color:#fff;border-radius:.5rem}
+.ri-map-branches{margin-left:1rem;margin-top:.25rem;padding-left:.5rem}
+.ri-map-branch{padding-left:1rem;border-left:2px solid #8a9b90}
+.ri-map-branch[data-verified=pending]{border-left-style:dashed}
+.ri-map-branch>details{position:relative;margin:0;padding:.65rem}
+.ri-map-branch>details::before{content:"";position:absolute;left:-1rem;top:1.2rem;width:1rem;border-top:2px solid #8a9b90}
+.ri-map-branch[data-verified=pending]>details::before{border-top-style:dashed}
+.ri-tile-mark{font-family:Georgia,serif;font-size:1.7rem}
+@media(max-width:390px){.ri-filter{grid-template-columns:1fr}.ri-panel .ri-row>label{flex-basis:100%}.ri-nav button{padding:.4rem .55rem;font-size:.85rem}}
+#hana-office-root #office-focus>.relationship-intelligence{padding:clamp(.65rem,2vw,1rem);border:0;background:transparent}
+#hana-office-root .relationship-intelligence .ri-panel{margin:0;padding:clamp(.85rem,3vw,1.3rem);border:1px solid var(--ri-rule);border-radius:.7rem}
+#hana-office-root .relationship-intelligence .ri-line{padding:.45rem 0;margin:0;border:0;background:transparent}
+#hana-office-root .ri-heading h2{font-size:clamp(1.8rem,5vw,2.6rem)}
+#hana-office-root .relationship-intelligence button{margin:0;background:var(--ri-paper);color:var(--ri-ink);border:1px solid var(--ri-rule);padding:.45rem .7rem}
+#hana-office-root .relationship-intelligence button[aria-current=page],#hana-office-root .relationship-intelligence .ri-primary{background:var(--ri-ink);color:#fff;border-color:var(--ri-ink)}
+#hana-office-root .ri-panel label{display:flex}
+#hana-office-root .ri-panel input,#hana-office-root .ri-panel textarea,#hana-office-root .ri-panel select{margin:0}
+#hana-office-root .ri-panel input[type=checkbox]{display:inline-block;width:1rem;height:1rem;margin:.15rem .2rem 0 0}

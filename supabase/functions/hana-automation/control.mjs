@@ -1,8 +1,9 @@
+import {relationshipRequest} from './relationship.mjs';
 import {configuration,priorities} from './runtime.mjs';
 import {publicImportState,lessonDate,checkPublicSource} from './canva-import.mjs';
 const headers={'Access-Control-Allow-Origin':'https://h-s017.github.io','Access-Control-Allow-Headers':'authorization,apikey,content-type,x-client-info','Access-Control-Allow-Methods':'POST,OPTIONS','Cache-Control':'no-store','Vary':'Origin'};
 const response=(body,status=200)=>Response.json(body,{status,headers});
-export function control({authenticate,store,connector,readiness,calendarPreview,booking,reservations,monthly,focus,googleOAuth,googleSyncOAuth,calendarSync,canvaOAuth,canvaSourceStatus=checkPublicSource,businessHQ,allowedOrigin='https://h-s017.github.io'}) {
+export function control({authenticate,store,connector,readiness,calendarPreview,booking,reservations,monthly,focus,googleOAuth,googleSyncOAuth,calendarSync,canvaOAuth,canvaSourceStatus=checkPublicSource,businessHQ,relationship=/** @type {ReturnType<typeof import('./relationship.mjs').relationshipCapability>|null} */ (null),allowedOrigin='https://h-s017.github.io'}) {
  return async req=>{
   if(req.headers.get('origin')&&req.headers.get('origin')!==allowedOrigin)return response({error:'origin_not_allowed'},403);
   if(req.method==='OPTIONS')return new Response(null,{headers});
@@ -10,9 +11,15 @@ export function control({authenticate,store,connector,readiness,calendarPreview,
   let user;try{const auth=req.headers.get('authorization')||'';if(!auth.startsWith('Bearer '))throw Error();user=await authenticate(auth.slice(7));}catch{return response({error:'login_required'},401);}
   if(!user?.id||user.app_metadata?.hana_office_access!==true)return response({error:'office_access_required'},403);
   const owner=user.id;
+  if(req.headers.get('content-type')?.startsWith('multipart/form-data;'))
+    return relationshipRequest(relationship,owner,null,req,headers);
   try{
    const text=await req.text();if(text.length>600000)return response({error:'invalid_body'},400);const body=JSON.parse(text);
    if(!body||typeof body!=='object')return response({error:'invalid_body'},400);
+   if(typeof body.action==='string'&&body.action.startsWith('ri_')){
+    if(text.length>58000)return response({error:'ri_size'},413);
+    return relationshipRequest(relationship,owner,body,req,headers);
+   }
    if(body.action?.startsWith('hq_')){
     if(!businessHQ)return response({error:'hq_setup_required'},409);
     if(text.length>60000)return response({error:'hq_invalid_input'},400);
