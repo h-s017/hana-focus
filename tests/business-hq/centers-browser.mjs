@@ -51,7 +51,7 @@ for(const [width,height] of profiles){
   await root.getByLabel('公司來源（每行：公司名稱 | 官網 | 來源網址）',{exact:true})
    .fill('Mozilla | https://www.mozilla.org/ | https://www.mozilla.org/en-US/about/');
   await root.getByRole('button',{name:'核對公司來源並建立商機草稿',exact:true}).click();
-  const salesRun=root.locator('.hq-run').filter({has:root.getByRole('heading',{name:salesGoal,exact:true})});
+  const salesRun=root.locator('.hq-run').filter({has:page.getByRole('heading',{name:salesGoal,exact:true})});
   await salesRun.getByText('狀態：待 HANA 審核',{exact:true}).waitFor();
   page.once('dialog',dialog=>dialog.accept());
   await salesRun.getByRole('button',{name:'核准這批內部草稿',exact:true}).click();
@@ -62,11 +62,11 @@ for(const [width,height] of profiles){
   checks.push({center:'sales-marketing',width,height,approved:true,screenshot:salesShot});
   for(const [center,{kind,facts}] of Object.entries(centerCases)){
    await selector.selectOption(center);
-   const history=root.locator('.hq-run').filter({has:root.getByRole('heading',{name:'Synthetic review: '+center,exact:true})});
+   const history=root.locator('.hq-run').filter({has:page.getByRole('heading',{name:'Synthetic review: '+center,exact:true})});
    await history.getByText(kind,{exact:false}).waitFor();
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1),center+' overflows '+width);
    const goal='Synthetic browser '+center+' '+width+' '+randomUUID().slice(0,8);
-   await root.getByLabel('新增雲端工作',{exact:true}).fill(goal);
+   await root.getByLabel('中心任務目標',{exact:true}).fill(goal);
    for(const [key,value] of Object.entries(facts)){
     const spec=centerFields[center][key],name=Array.isArray(spec)?spec[0]:spec;
     const field=root.getByLabel(name,{exact:true});
@@ -81,7 +81,7 @@ for(const [width,height] of profiles){
    assert.equal(response.status(),200);
    const receipt=await response.json();
    assert.equal(receipt.status,'review');
-   const run=root.locator('.hq-run').filter({has:root.getByRole('heading',{name:goal,exact:true})});
+   const run=root.locator('.hq-run').filter({has:page.getByRole('heading',{name:goal,exact:true})});
    await run.getByText(kind,{exact:false}).waitFor();
    if(center==='research-development'){
     await run.getByText('來源、工具與版本紀錄',{exact:true}).click();
@@ -98,7 +98,7 @@ for(const [width,height] of profiles){
   await page.getByRole('heading',{name:'登入以開啟 Business HQ',exact:true}).waitFor();
   await signIn();
   await selector.selectOption('financial-management');
-  await root.locator('.hq-run').filter({has:root.getByRole('heading',{name:new RegExp('^Synthetic browser financial-management '+width)})})
+  await root.locator('.hq-run').filter({has:page.getByRole('heading',{name:new RegExp('^Synthetic browser financial-management '+width)})})
    .getByText('狀態：內部核准・未寄送',{exact:true}).waitFor();
   assert.deepEqual(errors,[]);
  }finally{

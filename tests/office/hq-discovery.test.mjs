@@ -12,7 +12,7 @@ test('discovery calls one fixed search endpoint, excludes known domains and retu
  let searchCalls=0;
  const store={hqSnapshot:async owner=>{
   assert.equal(owner,'fixture-owner');
-  return {opportunities:[{canonical_domain:'existing.org'}]};
+  return {runs:[],reviews:[],opportunities:[{canonical_domain:'existing.org'}]};
  }};
  const discovery=publicBusinessDiscovery({enabled:true,apiKey:'fixture-key',fetcher:async (url,options)=>{
   searchCalls++;
