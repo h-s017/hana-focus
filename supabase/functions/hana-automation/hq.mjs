@@ -1,4 +1,5 @@
 import {loadSkill,skillCatalogue,hqError} from './hq-registry.mjs';
+import {internalInput,internalReview,internalTools} from './hq-internal-review.mjs';
 import {publicUrl} from './hq-source.mjs';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const clean=(value,max,required=false)=>{if(typeof value!=='string'||value.length>max||(required&&!value.trim()))throw hqError('hq_invalid_input');return value.trim();};
@@ -34,7 +35,7 @@ function unverified(candidate,reason){return {...candidate,source_checked_at:nul
 export function businessHQ({store,sourceReader,now=()=>new Date(),discovery=/** @type {PublicBusinessDiscovery|null} */ (null),analyze=/** @type {BusinessAnalysis} */ (null),recordDiscovery=/** @type {((owner:string,count:number)=>Promise<void>)|null} */ (null)}){
  return async (owner,body)=>{
   if(body.workspace!=='work')throw hqError('hq_work_only');
-  if(body.action==='hq_catalog')return {skills:skillCatalogue(),research:{mode:'public_url_read',available:sourceReader?.available===true,discovery:discovery?.available===true},generation:analyze?'optional_assisted':'rules',external_delivery:false};
+  if(body.action==='hq_catalog')return {skills:skillCatalogue().map(s=>Object.hasOwn(internalTools,s.id)?{...s,internal_review:true,internal_tool:internalTools[s.id],status:'not_connected'}:s),research:{mode:'public_url_read',available:sourceReader?.available===true,discovery:discovery?.available===true},generation:analyze?'optional_assisted':'rules',external_delivery:false};
   if(body.action==='hq_discover'){
    if(!discovery?.available)throw hqError('hq_discovery_not_configured');
    const {industry,region,services,limit}=body.criteria||{};
@@ -45,6 +46,15 @@ export function businessHQ({store,sourceReader,now=()=>new Date(),discovery=/** 
    const candidates=await discovery.find(criteria,known);
    if(recordDiscovery)await recordDiscovery(owner,candidates.length);
    return {candidates:candidates.map(candidate=>({...candidate,source_check_available:sourceReader?.allows?.(candidate.source_url)===true})),external_delivery:false};
+  }
+  if(body.action==='hq_internal_review'){
+   if(!uuid.test(body.request_id||'')||!Object.hasOwn(internalTools,body.skill_id))throw hqError('hq_invalid_input');
+   const skill=loadSkill(body.skill_id),input=internalInput(skill.id,body.input);
+   const result=internalReview(skill.id,input);
+   const claim=await store.hqStart(owner,body.request_id,{...input,industry:'',region:'',services:'',context:'',limit:0,companies:[]},{id:skill.id,version:skill.version,hash:skill.hash,source:skill.source},body.retry===true);
+   if(!claim.claimed)return {status:claim.state,run_id:claim.run_id,replayed:true,external_delivery:false};
+   const output={goal:input.goal,skill_version:skill.version,skill_hash:skill.hash,sources:[],assumptions:result.assumptions,deliverables:result.deliverables,analysis:[],metrics:result.metrics,blockers:result.blockers,next_actions:result.next_actions,approval_required:true,mode:'rules',research_mode:'user_supplied_unverified',discovery_performed:false};
+   return store.hqFinish(owner,claim.run_id,claim.attempt_token,{state:result.state,error_code:result.error_code,sources:[],tool_results:[{tool:internalTools[skill.id],status:result.state==='review'?'completed':'blocked'},{tool:'skill-resource',status:'loaded',skill_id:skill.id,version:skill.version,hash:skill.hash,source:skill.source}],output,opportunities:[]});
   }
   if(body.action==='hq_snapshot')return store.hqSnapshot(owner);
   if(body.action==='hq_review'){
