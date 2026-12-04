@@ -15,6 +15,9 @@ import {googleSyncApi,reservationSyncApi} from './calendar-sync-api.mjs';
 import {reservationReader} from './reservations.mjs';
 import {bookingService} from './booking.mjs';
 import {control} from './control.mjs';
+import {relationshipCapability} from './relationship.mjs';
+import {relationshipBrief} from './relationship-brief.mjs';
+import {relationshipStore} from './relationship-store.mjs';
 import {businessHQ} from './hq.mjs';
 import {publicBusinessDiscovery} from './hq-discovery.mjs';
 import {businessAnalysis} from './hq-analysis.mjs';
@@ -40,15 +43,24 @@ const canva=canvaOAuth({clientId:env('CANVA_CLIENT_ID'),clientSecret:env('CANVA_
 const syncEnabled=env('HANA_CALENDAR_SYNC_ENABLED')==='true';
 const googleSync=syncEnabled?googleOAuth({...monthlyOptions,sync:true}):null;
 const calendarSync=calendarSyncService({ownerId:env('GOOGLE_CALENDAR_OWNER_ID'),store,enabled:syncEnabled,google:googleSyncApi(monthlyOptions),reservations:reservationSyncApi({token:env('RESERVATION_SYNC_TOKEN')})});
+const hqSources=publicSourceReader({allowedHosts:env('HANA_HQ_SOURCE_HOSTS').split(',').map(s=>s.trim()).filter(Boolean)});
 const hq=businessHQ({
  workSnapshot:store.focusSnapshot,
  store:hqStore({url:env('SUPABASE_URL'),service:env('SUPABASE_SERVICE_ROLE_KEY')}),
- sourceReader:publicSourceReader({allowedHosts:env('HANA_HQ_SOURCE_HOSTS').split(',').map(s=>s.trim()).filter(Boolean)}),
+ sourceReader:hqSources,
  discovery:publicBusinessDiscovery({enabled:env('HANA_HQ_DISCOVERY_ENABLED')==='true',apiKey:env('BRAVE_SEARCH_API_KEY')}),
  analyze:businessAnalysis(agentProvider({enabled:env('HANA_HQ_ANALYSIS_ENABLED')==='true',apiKey:env('OPENAI_API_KEY'),model:env('HANA_HQ_ANALYSIS_MODEL')})),
  recordDiscovery:async(owner,count)=>{await store.event(owner,'Business HQ',null,null,'hq_discovery_completed',{candidate_count:count,provider:'brave',external_delivery:false});},
 });
-const controls=control({businessHQ:hq,googleSyncOAuth:googleSync,calendarSync,canvaOAuth:canva,googleOAuth:google,store,authenticate,connector,readiness,calendarPreview:calendar,booking:bookingService({store,reservations}),reservations,monthly,focus});
+const relationshipModel=env('HANA_HQ_ANALYSIS_MODEL');
+const relationshipDatabase=relationshipStore({url:env('SUPABASE_URL'),service:env('SUPABASE_SERVICE_ROLE_KEY')});
+const relationshipSummary=relationshipBrief({store:relationshipDatabase,secret:env('HANA_HQ_RELATIONSHIP_BRIEF_TOKEN'),owner:env('HANA_HQ_RELATIONSHIP_BRIEF_OWNER_ID')});
+const relationship=relationshipCapability({
+ store:relationshipDatabase,
+ generate:agentProvider({enabled:env('HANA_HQ_RELATIONSHIP_AI_ENABLED')==='true',apiKey:env('OPENAI_API_KEY'),model:relationshipModel}),
+ model:relationshipModel,sourceReader:hqSources,
+});
+const controls=control({businessHQ:hq,relationship,googleSyncOAuth:googleSync,calendarSync,canvaOAuth:canva,googleOAuth:google,store,authenticate,connector,readiness,calendarPreview:calendar,booking:bookingService({store,reservations}),reservations,monthly,focus});
 // This function performs its own per-request Auth validation; the NT$0 cron runs SQL locally.
 // every user action validates the bearer with Supabase Auth and trusted app_metadata.
 // Existing hana-agent retains verify_jwt=true and its paid-call switch remains off.
@@ -67,6 +79,7 @@ async function canvaScheduledRequest(req:Request){
 }
 Deno.serve((req:Request)=>{
  const route=new URL(req.url).pathname;
+ if(route.endsWith('/relationship-brief'))return relationshipSummary(req);
  if(route.endsWith('/monthly-worker'))return worker(req);
  if(route.endsWith('/canva-worker'))return canvaScheduledRequest(req);
  return controls(req);

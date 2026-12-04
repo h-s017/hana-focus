@@ -21,6 +21,7 @@ jobs:
       - name: Unit and state-machine tests (no credentials)
         run: |
           node scripts/build-business-skills.mjs --check
+          cmp js/relationship-fields.mjs supabase/functions/hana-automation/relationship-fields.mjs
           for file in tests/office/*.test.mjs; do node "$file"; done
           for file in js/*.mjs supabase/functions/hana-agent/*.mjs supabase/functions/hana-automation/*.mjs; do node --check "$file"; done
       - name: Validate PWA manifest and assets
@@ -115,6 +116,8 @@ jobs:
           npm install --ignore-scripts --no-save --package-lock=false --no-audit --no-fund playwright@1.56.1
           npx playwright install --with-deps chromium
       - name: Real source, API, persistence and browser acceptance
+        env:
+          HANA_RI_FIXTURE_MODEL: '1'
         run: |
           mkdir -p test-artifacts
           node tests/business-hq/server.mjs > test-artifacts/hq-server.log 2>&1 &
@@ -123,6 +126,8 @@ jobs:
           node tests/business-hq/integration.mjs
           node tests/business-hq/browser.mjs
           node tests/business-hq/centers-browser.mjs
+          node tests/business-hq/relationship-integration.mjs
+          node tests/business-hq/relationship-browser.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
