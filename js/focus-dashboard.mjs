@@ -1,4 +1,4 @@
-import {mountBusinessHQ} from './business-hq.mjs?v=business-hq-review2-20261126';
+import {mountBusinessHQ} from './business-hq.mjs?v=business-hq-centers-20261204';
 import {workStages,workStageText} from './work-stage.mjs';
 import {focusSummary,AGENT_ROLES} from './focus-domain.mjs';
 import {makeBackup,restoreBackup} from './focus-backup.mjs';
@@ -102,9 +102,10 @@ export function mountFocusDashboard(host,{db,owner,onRefresh=()=>{}}){
   head.hidden=help.hidden=businessPage;
   head.textContent=({work:'工作總覽',projects:'品牌專案',agents:'工作總覽',reviews:'需要我決定',activity:'執行紀錄',church:'教會工作',calendar:'日曆同步'})[view]||'工作總覽';
   help.textContent=({projects:'查看專案範圍、版本、素材、文件與執行紀錄。',reviews:'需要你決策的成果與衝突集中在這裡。',activity:'目前專案的操作紀錄。',church:'教會專案與商務工作分開保存。',calendar:'核對課程與行程同步狀態。'})[view]||'以經營目標交辦工作，查看實際成果、來源與需要你決定的事項。';
-  const isChurch=workspace==='church';autoLabel.hidden=isChurch||hqController.active;controls.hidden=businessPage||hqController.active;startLabel.hidden=endLabel.hidden=priorityLabel.hidden=hqController.active;createTask.textContent=hqController.active?'核對公司來源並建立商機草稿':isChurch?'新增教會工作':auto.checked?'加入工作並開始整理':'只記下這件事';title.placeholder=hqController.active?'例如：整理適合企業香氛合作的公司來源':isChurch?'例如：準備領會文稿':'例如：整理文慶雞沿革牆的待確認資料';projectSetup.hidden=hqController.active||!['work','projects','church','agents'].includes(view);projectHint.hidden=Boolean(projectId)||projectSetup.hidden;content.hidden=businessPage||(hqController.active&&['work','agents'].includes(view));legacyTools.hidden=isChurch;createTask.disabled=!projectId&&!hqController.active;
-  titleLabel.firstChild.textContent=businessPage?'商機開發目標':'交辦什麼事？';
-  title.setAttribute('aria-label',businessPage?'商機開發目標':'新增雲端工作');
+  const isChurch=workspace==='church';autoLabel.hidden=isChurch||hqController.active;controls.hidden=businessPage||hqController.active;startLabel.hidden=endLabel.hidden=priorityLabel.hidden=hqController.active;createTask.textContent=hqController.active?(hqController.sales?'核對公司來源並建立商機草稿':'執行中心任務並送審'):isChurch?'新增教會工作':auto.checked?'加入工作並開始整理':'只記下這件事';title.placeholder=hqController.active?(hqController.sales?'例如：整理適合企業香氛合作的公司來源':'輸入本次中心工作目標'):isChurch?'例如：準備領會文稿':'例如：整理文慶雞沿革牆的待確認資料';projectSetup.hidden=hqController.active||!['work','projects','church','agents'].includes(view);projectHint.hidden=Boolean(projectId)||projectSetup.hidden;content.hidden=businessPage||(hqController.active&&['work','agents'].includes(view));legacyTools.hidden=isChurch;createTask.disabled=!projectId&&!hqController.active;
+  const hqGoal=hqController.sales?'商機開發目標':'中心任務目標';
+  titleLabel.firstChild.textContent=businessPage?hqGoal:'交辦什麼事？';
+  title.setAttribute('aria-label',businessPage?hqGoal:'新增雲端工作');
   aiStatus.textContent=data?.ai_drafts_available?'已開放逐項確認的 AI 草稿，成果會進入人工審核。':'生成式 AI 尚未啟用。三個角色可使用免費分析工具。';
   threeAgents.hidden=!['work','agents'].includes(view)||workspace==='church';taskForm.hidden=!['business-hq','work','agents','church'].includes(view);advanced.hidden=!['work','projects','church','agents'].includes(view);const quick=content.querySelector('[data-focus-quick]');if(quick)quick.hidden=!['work','agents','church'].includes(view);
   const project=data?.projects.find(p=>p.id===projectId),summary=data?focusSummary(currentTasks().filter(t=>t.version_id===project?.active_version_id)):null;

@@ -1,4 +1,5 @@
 import {loadSkill,skillCatalogue,hqError} from './hq-registry.mjs';
+import {internalCapability,internalInput,internalReview,internalTools} from './hq-internal-review.mjs';
 import {publicUrl} from './hq-source.mjs';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const clean=(value,max,required=false)=>{if(typeof value!=='string'||value.length>max||(required&&!value.trim()))throw hqError('hq_invalid_input');return value.trim();};
@@ -31,10 +32,37 @@ function opportunity(candidate,source,input,skill){
 function unverified(candidate,reason){return {...candidate,source_checked_at:null,evidence_excerpt_or_summary:candidate.manual_excerpt||null,evidence:candidate.manual_excerpt?[{url:candidate.source_url,excerpt:candidate.manual_excerpt,verified:false,kind:'user_supplied_unverified'}]:[],fit_reason:'來源未經工具查核：'+reason,fit_score:null,score_components:null,stage:'identified',draft:null,public_business_contact:null,next_followup_at:null};}
 /** @typedef {ReturnType<typeof import('./hq-discovery.mjs').publicBusinessDiscovery>} PublicBusinessDiscovery */
 /** @typedef {ReturnType<typeof import('./hq-analysis.mjs').businessAnalysis>} BusinessAnalysis */
-export function businessHQ({store,sourceReader,now=()=>new Date(),discovery=/** @type {PublicBusinessDiscovery|null} */ (null),analyze=/** @type {BusinessAnalysis} */ (null),recordDiscovery=/** @type {((owner:string,count:number)=>Promise<void>)|null} */ (null)}){
+/** @typedef {((owner:string)=>Promise<{projects:object[],tasks:object[],truncated?:boolean}>)|null} WorkSnapshot */
+export function businessHQ({store,sourceReader,workSnapshot=/** @type {WorkSnapshot} */ (null),now=()=>new Date(),discovery=/** @type {PublicBusinessDiscovery|null} */ (null),analyze=/** @type {BusinessAnalysis} */ (null),recordDiscovery=/** @type {((owner:string,count:number)=>Promise<void>)|null} */ (null)}){
  return async (owner,body)=>{
   if(body.workspace!=='work')throw hqError('hq_work_only');
-  if(body.action==='hq_catalog')return {skills:skillCatalogue(),research:{mode:'public_url_read',available:sourceReader?.available===true,discovery:discovery?.available===true},generation:analyze?'optional_assisted':'rules',external_delivery:false};
+  if(body.action==='hq_catalog'){
+   const recent=await store.hqSnapshot(owner);
+   const verifiedAt=new Map();
+   for(const run of recent.runs){
+    if(!run.finished_at||!['review','approved','rejected'].includes(run.skill_state)||
+       !run.skill_tool_results?.some(tool=>['completed','verified','validated'].includes(tool.status)))continue;
+    if((verifiedAt.get(run.skill_id)||'')<run.finished_at)verifiedAt.set(run.skill_id,run.finished_at);
+   }
+   return {
+   skills:skillCatalogue().map(s=>({...s,skill_id:s.id,skill_version:s.version,skill_hash:s.hash,
+    last_verified_at:verifiedAt.get(s.id)??null, ...(Object.hasOwn(internalTools,s.id)?{
+     status:'internal_review',...internalCapability(s.id,{sourceReader,workSnapshot}),
+    }:{
+     supported_actions:['hq_run','hq_discover','hq_snapshot','hq_review','hq_followup','hq_track'],
+     required_inputs:['goal','industry','region','services','limit','companies'],
+     required_tools:['public-source-read'],
+     tool_readiness:{'public-source-read':sourceReader?.available?'configured_allowlist':'not_configured',
+      'public-search':discovery?.available?'configured':'not_configured',
+      'generated-business-analysis':analyze?'configured_opt_in':'not_configured'},
+     execution_mode:'public_source_and_rules',output_schema:'crm_opportunity',approval_required:true,
+     supported_workspace:'work',
+    }),
+   })),
+   research:{mode:'public_url_read',available:sourceReader?.available===true,discovery:discovery?.available===true},
+   generation:analyze?'optional_assisted':'rules',external_delivery:false,
+   };
+  }
   if(body.action==='hq_discover'){
    if(!discovery?.available)throw hqError('hq_discovery_not_configured');
    const {industry,region,services,limit}=body.criteria||{};
@@ -46,7 +74,39 @@ export function businessHQ({store,sourceReader,now=()=>new Date(),discovery=/** 
    if(recordDiscovery)await recordDiscovery(owner,candidates.length);
    return {candidates:candidates.map(candidate=>({...candidate,source_check_available:sourceReader?.allows?.(candidate.source_url)===true})),external_delivery:false};
   }
-  if(body.action==='hq_snapshot')return store.hqSnapshot(owner);
+  if(body.action==='hq_internal_review'){
+   if(!uuid.test(body.request_id||'')||!Object.hasOwn(internalTools,body.skill_id))throw hqError('hq_invalid_input');
+   const skill=loadSkill(body.skill_id),input=internalInput(skill.id,body.input);
+   const claim=await store.hqStart(owner,body.request_id,input,{id:skill.id,version:skill.version,hash:skill.hash,source:skill.source},body.retry===true);
+   if(!claim.claimed)return {status:claim.state,run_id:claim.run_id,replayed:true,external_delivery:false};
+   let result;
+   try{
+    const findHandoff=async(owner,id)=>{
+     if(!uuid.test(id))return false;
+     const snapshot=await store.hqSnapshot(owner);
+     return snapshot.runs.some(run=>run.id===id&&run.owner_id===owner&&run.skill_id==='corporate-strategy'&&
+      run.skill_state==='approved'&&run.skill_output?.deliverables?.some(item=>item.board_handoff?.state==='awaiting_manual_handoff'));
+    };
+    result=await internalReview(skill.id,input,{sourceReader,workSnapshot,findHandoff,owner,now});
+   }catch(error){
+    const code=error.code==='hq_database_unavailable'?'hq_database_unavailable':'internal_execution_failed';
+    result={state:'failed',error_code:code,assumptions:[],deliverables:[],metrics:{paid_api_calls:0,external_messages_sent:0},
+     blockers:[code],next_actions:['核對資料服務後以原要求重試'],sources:[],tools:[{tool:internalTools[skill.id],status:'failed',error_code:code}]};
+   }
+   const output={center_id:skill.id,goal:input.goal,skill_version:skill.version,skill_hash:skill.hash,sources:result.sources,
+    assumptions:result.assumptions,deliverables:result.deliverables,analysis:[],metrics:result.metrics,blockers:result.blockers,
+    next_actions:result.next_actions,approval_required:true,mode:'rules',
+    research_mode:result.sources.length?'public_document_read':'user_supplied_unverified',discovery_performed:false};
+   const tool_results=[{tool:'skill-resource',status:'loaded',skill_id:skill.id,version:skill.version,hash:skill.hash,source:skill.source},...result.tools];
+   const receipt=await store.hqFinish(owner,claim.run_id,claim.attempt_token,{state:result.state,error_code:result.error_code,sources:result.sources,tool_results,output,opportunities:[]});
+   return {...receipt,task_id:claim.task_id};
+  }
+
+  if(body.action==='hq_snapshot'){
+   const snapshot=await store.hqSnapshot(owner);
+   // Keep the server-side lease token out of client responses.
+   return {...snapshot,runs:snapshot.runs.map(({skill_attempt_token,...run})=>run)};
+  }
   if(body.action==='hq_review'){
    if(!uuid.test(body.run_id||'')||!['approved','rejected'].includes(body.decision))throw hqError('hq_invalid_input');
    return store.hqReview(owner,body.run_id,body.decision,clean(body.note||'',2000));
@@ -71,7 +131,7 @@ export function businessHQ({store,sourceReader,now=()=>new Date(),discovery=/** 
   const verified=[];
   let state='review',code=null,analysis=[],modelAttempts=0;
   const finish=async()=>{
-   const output={goal:input.goal,skill_version:skill.version,skill_hash:skill.hash,sources,assumptions:['合作需求、預算、時程與決策者尚未由客戶確認。'],deliverables:candidates.map(c=>({company_name:c.company_name,canonical_domain:c.canonical_domain,stage:c.stage,draft:assisted?null:c.draft})),analysis,metrics:{requested_limit:input.limit,submitted_sources:input.companies.length,verified_sources:sources.length,candidate_count:candidates.length,paid_api_calls:modelAttempts,external_messages_sent:0},blockers,next_actions:['核對證據與缺漏','審核提案草稿','由 HANA 決定後續聯繫'],approval_required:true,mode:assisted?'assisted':'rules',research_mode:sourceReader?.available?'public_url_read':'manual_source_unverified',discovery_performed:false};
+   const output={center_id:skill.id,goal:input.goal,skill_version:skill.version,skill_hash:skill.hash,sources,assumptions:['合作需求、預算、時程與決策者尚未由客戶確認。'],deliverables:candidates.map(c=>({company_name:c.company_name,canonical_domain:c.canonical_domain,stage:c.stage,draft:assisted?null:c.draft})),analysis,metrics:{requested_limit:input.limit,submitted_sources:input.companies.length,verified_sources:sources.length,candidate_count:candidates.length,paid_api_calls:modelAttempts,external_messages_sent:0},blockers,next_actions:['核對證據與缺漏','審核提案草稿','由 HANA 決定後續聯繫'],approval_required:true,mode:assisted?'assisted':'rules',research_mode:sourceReader?.available?'public_url_read':'manual_source_unverified',discovery_performed:false};
    return store.hqFinish(owner,claim.run_id,claim.attempt_token,{state,error_code:code,sources,tool_results:trace,output,opportunities:candidates});
   };
   try{
