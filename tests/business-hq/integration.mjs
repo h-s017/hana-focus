@@ -7,6 +7,7 @@ import {publicSourceReader} from '../../supabase/functions/hana-automation/hq-so
 import {businessAnalysis} from '../../supabase/functions/hana-automation/hq-analysis.mjs';
 import {publicBusinessDiscovery} from '../../supabase/functions/hana-automation/hq-discovery.mjs';
 import {automationStore} from '../../supabase/functions/hana-automation/store.mjs';
+import {centerCases} from './center-fixtures.mjs';
 import {exportOpportunities} from '../../js/business-hq.mjs';
 const cfg=JSON.parse(await readFile('/tmp/hana-hq-local-env.json','utf8'));
 for(let n=0;n<50;n++){try{if((await fetch(cfg.url+'/workspace.html')).ok)break;}catch{}if(n===49)throw Error('Isolated application not ready');await new Promise(r=>setTimeout(r,200));}
@@ -17,7 +18,7 @@ async function user(access=true){const email='hq-'+randomUUID()+'@example.invali
 const a=await user(),b=await user(),denied=await user(false);
 await writeFile('/tmp/hana-hq-local-users.json',JSON.stringify({a,b,denied}),{mode:0o600});
 async function call(owner,body,expected=200){const response=await fetch(cfg.url+'/functions/v1/hana-automation',{method:'POST',headers:{Authorization:'Bearer '+owner.access_token,'Content-Type':'application/json'},body:JSON.stringify({workspace:'work',...body})});const data=await response.json();assert.equal(response.status,expected,JSON.stringify(data));return data;}
-const catalog=await call(a,{action:'hq_catalog'});assert.equal(catalog.skills.length,7);assert.equal(catalog.skills.filter(s=>s.status==='available').length,1);
+const catalog=await call(a,{action:'hq_catalog'});assert.equal(catalog.skills.length,7);assert.equal(catalog.skills.filter(s=>s.status==='available').length,1);assert.equal(catalog.skills.filter(s=>s.status==='internal_review').length,6);
 const skill=catalog.skills.find(s=>s.id==='sales-marketing');const content=await readFile('business-hq/skills/sales-marketing/SKILL.md','utf8');assert.equal(skill.hash,createHash('sha256').update(content).digest('hex'));
 const input={workspace:'work',goal:'公開公司來源的隔離驗證，不是 HANA 客戶名單',industry:'Internet',region:'全球',services:'品牌研究',limit:3,companies:[{company_name:'Mozilla',website:'https://www.mozilla.org/',source_url:'https://www.mozilla.org/en-US/about/'}]};
 const incompleteId=randomUUID(),incompleteInput={...input,companies:[{...input.companies[0],source_url:null,manual_excerpt:'Synthetic incomplete source, not verified.'}]};
@@ -94,3 +95,98 @@ assert.equal((await call(b,{action:'hq_review',run_id:assistedRun.id,decision:'a
 assert.equal((await call(b,{action:'hq_snapshot'})).opportunities.find(o=>o.id===assistedOpportunity.id).stage,'approved');
 pass('R2-closed-loop','Synthetic search and model responses, real public source, persisted search audit/analysis/CRM draft, manual approval and authenticated readback. No live search or model API call.');
 await mkdir('test-artifacts',{recursive:true});await writeFile('test-artifacts/hq-real-integration.json',JSON.stringify({tested_at:new Date().toISOString(),environment:'isolated PostgreSQL + Supabase Auth + PostgREST',production_modified:false,live_public_source:'https://www.mozilla.org/en-US/about/',source_checked_at:opportunity.source_checked_at,results},null,2));
+
+const e2e = [{
+ center:'sales-marketing', request_id:request, task_id:run.task_id, run_id:run.id,
+ tool:'public-source-read', review_id:afterLogin.reviews.find(row=>row.task_id===run.task_id&&row.decision==='approved').id,
+}];
+for(const [center, sample] of Object.entries(centerCases)){
+ const capability=catalog.skills.find(row=>row.id===center);
+ assert.equal(capability.output_schema,sample.kind);
+ assert.ok(capability.supported_actions.includes('hq_internal_review'));
+ const source=await readFile(capability.source,'utf8');
+ assert.equal(capability.skill_hash,createHash('sha256').update(source).digest('hex'));
+ const payload={action:'hq_internal_review',skill_id:center,request_id:randomUUID(),
+  input:{workspace:'work',goal:'Synthetic review: '+center,facts:sample.facts}};
+ const outcomes=await Promise.all([call(a,payload),call(a,payload)]);
+ assert.equal(outcomes.filter(o=>!o.replayed).length,1);
+ const receipt=outcomes.find(o=>!o.replayed);
+ assert.equal(receipt.status,'review');
+ assert.equal(outcomes[0].run_id,outcomes[1].run_id);
+ const before=await call(a,{action:'hq_snapshot'});
+ const saved=before.runs.find(row=>row.id===receipt.run_id);
+ assert.equal(saved.task_id,receipt.task_id);
+ assert.equal(saved.owner_id,a.id);
+ assert.equal(saved.request_id,payload.request_id);
+ assert.equal(saved.skill_version,capability.skill_version);
+ assert.equal(saved.skill_hash,capability.skill_hash);
+ assert.equal(saved.skill_attempt,1);
+ assert.ok(saved.skill_started_at&&saved.finished_at);
+ assert.ok(!Object.hasOwn(saved,'skill_attempt_token'));
+ assert.equal(saved.skill_output.center_id,center);
+ assert.equal(saved.skill_output.metrics.paid_api_calls,0);
+ assert.equal(saved.skill_output.metrics.external_messages_sent,0);
+ assert.equal(saved.skill_output.deliverables[0].kind,sample.kind);
+ const outcome=saved.skill_output.deliverables[0];
+ const tool=saved.skill_tool_results.find(row=>row.tool!=='skill-resource'&&row.status==='completed');
+ assert.ok(tool);
+ if(center==='corporate-strategy')assert.equal(outcome.recommendation,'先做試點');
+ if(center==='operations-management'){
+  assert.equal(outcome.shortfall_hours,8);assert.equal(outcome.deadline_risk,'capacity_shortfall');
+  assert.deepEqual(outcome.supplied_schedule.conflicts,[['課程','交付']]);
+  assert.ok(saved.skill_tool_results.some(row=>row.tool==='focus-work-snapshot'&&row.status==='completed'));
+ }
+ if(center==='research-development'){
+  assert.equal(saved.skill_sources[0].verified_claim,'version_marker_present');
+  assert.match(saved.skill_sources[0].content_hash,/^[a-f0-9]{64}$/);
+  assert.match(outcome.version_evidence,/128\.0/);
+ }
+ if(center==='business-systemization')assert.deepEqual(outcome.duplicate_schedule_entries,['統一排程 08:00']);
+ if(center==='financial-management'){
+  assert.equal(outcome.scenario.contribution,6000);assert.equal(outcome.scenario.operating_result,3600);
+  assert.equal(outcome.scenario.break_even_revenue,4000);
+  assert.deepEqual(outcome.reported_stages,{contracted:15000,invoiced:12000,recognized:10000,received:8000});
+ }
+ const tasks=await fetch(cfg.url+'/rest/v1/hana_tasks?select=id,status&id=eq.'+receipt.task_id,
+  {headers:{Authorization:'Bearer '+a.access_token,apikey:cfg.anon}});
+ assert.equal(tasks.status,200);
+ assert.deepEqual(await tasks.json(),[{id:receipt.task_id,status:'review'}]);
+ await call(b,{action:'hq_review',run_id:receipt.run_id,decision:'approved'},409);
+ await call(a,{action:'hq_review',run_id:receipt.run_id,decision:'approved',note:'Synthetic center approval'});
+ const fresh=await auth('/token?grant_type=password',{email:a.email,password:a.password},cfg.anon);
+ const reread=await call({...a,access_token:fresh.access_token},{action:'hq_snapshot'});
+ assert.equal(reread.runs.find(row=>row.id===receipt.run_id).skill_state,'approved');
+ const review=reread.reviews.find(row=>row.task_id===receipt.task_id&&row.decision==='approved');
+ assert.ok(review);
+ e2e.push({center,request_id:payload.request_id,task_id:receipt.task_id,run_id:receipt.run_id,tool:tool.tool,review_id:review.id});
+ console.log('PASS: isolated Auth, claim replay, tool result, persistence and approved re-login for '+center);
+}
+const publicPayload={action:'hq_internal_review',skill_id:'financial-management',request_id:randomUUID(),workspace:'work',
+ input:{workspace:'work',goal:'Missing acceptance fixture',facts:{}}};
+const anonymous=await fetch(cfg.url+'/functions/v1/hana-automation',{
+ method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(publicPayload),
+});
+assert.equal(anonymous.status,401);
+assert.equal((await call(denied,publicPayload,403)).error,'office_access_required');
+assert.equal((await call(a,{...publicPayload,workspace:'church'},409)).error,'hq_work_only');
+assert.equal((await call(a,publicPayload)).status,'blocked');
+assert.equal((await call(a,{action:'hq_discover',criteria:{}},409)).error,'hq_discovery_not_configured');
+assert.equal((await call(a,{action:'hq_run',request_id:randomUUID(),input:{...input,generation_mode:'assisted'}},409)).error,'hq_analysis_not_configured');
+const other=await call(b,{action:'hq_snapshot'});
+assert.ok(!other.runs.some(row=>e2e.some(test=>test.run_id===row.id)));
+const strategy=e2e.find(row=>row.center==='corporate-strategy');
+const handoff={action:'hq_internal_review',skill_id:strategy.center,input:{workspace:'work',goal:'Synthetic manual board return',
+ facts:{...centerCases[strategy.center].facts,board_handoff_run_id:strategy.run_id,
+  board_reference:'synthetic-manual-receipt',board_result:'合成回傳，供人工交接流程測試'}}};
+assert.equal((await call(b,{...handoff,request_id:randomUUID()})).status,'blocked');
+const returned=await call(a,{...handoff,request_id:randomUUID()});
+assert.equal(returned.status,'review');
+const savedReturn=(await call(a,{action:'hq_snapshot'})).runs.find(row=>row.id===returned.run_id);
+assert.equal(savedReturn.skill_output.deliverables[0].board_handoff.state,'returned_by_owner');
+assert.equal(savedReturn.skill_output.deliverables[0].board_handoff.handoff_run_id,strategy.run_id);
+const unavailable=businessHQ({store:{...hqStore({url:cfg.url,service:cfg.service}),hqFinish:async()=>{throw Error('synthetic write failure');}},sourceReader:null});
+await assert.rejects(()=>unavailable(a.id,{...publicPayload,request_id:randomUUID()}),/synthetic write failure/);
+await writeFile('test-artifacts/hq-seven-centers-api.json',JSON.stringify({
+ environment:'isolated Supabase Auth, PostgreSQL and PostgREST', centers:e2e,
+ negative_checks:['anonymous','owner','workspace','missing_input','no_search','no_model','persistence_failure','foreign_board_handoff'],
+},null,2));

@@ -122,6 +122,7 @@ jobs:
           trap 'kill "$HANA_HQ_SERVER_PID" 2>/dev/null || true' EXIT
           node tests/business-hq/integration.mjs
           node tests/business-hq/browser.mjs
+          node tests/business-hq/centers-browser.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

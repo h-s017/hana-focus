@@ -35,3 +35,7 @@ HANA ART DIRECTOR 與 HANA AI BOARD 保留既有插件或角色資源。此清�
 - `office-release-readiness.yml` 的 PR #9 單次檢查由持續發布閘門接替。原始授權及工作流歷史保留於 Git。
 - `pwa-validate.yml` 的靜態檢查納入整合驗證。
 - 六頁 Social Editor 歷史資料與診斷程式保留。手動診斷產物留在 Actions，取消來源檔 push 觸發及自動提交。既有 HQ 每日 08:00、20:00 排程配置未增加。
+
+## 七大中心執行候選
+
+六個新增中心提供規則式執行器，研發另依公開網域設定核對版本來源，營運沿用授權的 Focus 快照。業務中心保留公開資料與 CRM 審核。能力、獨立授權與歷史流程處置見 [七大中心清冊](../business-hq/CENTER_RELEASE.md)。上方七份 Skill 版本和來源雜湊沿用同一生成套件，正式接通以實際發布及各中心的驗收紀錄認定。

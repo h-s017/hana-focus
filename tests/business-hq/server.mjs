@@ -10,8 +10,8 @@ import {publicSourceReader} from '../../supabase/functions/hana-automation/hq-so
 import {control} from '../../supabase/functions/hana-automation/control.mjs';
 const cfg=JSON.parse(await readFile('/tmp/hana-hq-local-env.json','utf8'));
 const {authenticate,store}=automationStore({url:cfg.url,service:cfg.service});
-const sourceReader=publicSourceReader({allowedHosts:(process.env.HANA_HQ_TEST_SOURCE_HOSTS||'www.mozilla.org').split(',').filter(Boolean)});
-const hq=businessHQ({store:hqStore({url:cfg.url,service:cfg.service}),sourceReader});
+const sourceReader=publicSourceReader({allowedHosts:(process.env.HANA_HQ_TEST_SOURCE_HOSTS||'www.mozilla.org,www.firefox.com').split(',').filter(Boolean)});
+const hq=businessHQ({workSnapshot:store.focusSnapshot,store:hqStore({url:cfg.url,service:cfg.service}),sourceReader});
 const controls=control({authenticate,store,allowedOrigin:cfg.url,businessHQ:hq,focus:focusService({store}),readiness:()=>({mode:'rules',paid_calls_enabled:false})});
 const root=path.resolve('.');
 const types={'.mjs':'text/javascript','.js':'text/javascript','.html':'text/html','.css':'text/css','.json':'application/json','.png':'image/png','.svg':'image/svg+xml','.webmanifest':'application/manifest+json'};
