@@ -1,6 +1,7 @@
 import {loadSkill,skillCatalogue,hqError} from './hq-registry.mjs';
 import {internalCapability,internalInput,internalReview,internalTools} from './hq-internal-review.mjs';
 import {publicUrl} from './hq-source.mjs';
+import {brandProfile,brandPreflight,brandReviewNote} from './hq-brand-governance.mjs';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const clean=(value,max,required=false)=>{if(typeof value!=='string'||value.length>max||(required&&!value.trim()))throw hqError('hq_invalid_input');return value.trim();};
 export function hqInput(value){
@@ -33,9 +34,10 @@ function unverified(candidate,reason){return {...candidate,source_checked_at:nul
 /** @typedef {ReturnType<typeof import('./hq-discovery.mjs').publicBusinessDiscovery>} PublicBusinessDiscovery */
 /** @typedef {ReturnType<typeof import('./hq-analysis.mjs').businessAnalysis>} BusinessAnalysis */
 /** @typedef {((owner:string)=>Promise<{projects:object[],tasks:object[],truncated?:boolean}>)|null} WorkSnapshot */
-export function businessHQ({store,sourceReader,workSnapshot=/** @type {WorkSnapshot} */ (null),now=()=>new Date(),discovery=/** @type {PublicBusinessDiscovery|null} */ (null),analyze=/** @type {BusinessAnalysis} */ (null),recordDiscovery=/** @type {((owner:string,count:number)=>Promise<void>)|null} */ (null)}){
+export function businessHQ({store,sourceReader,workSnapshot=/** @type {WorkSnapshot} */ (null),now=()=>new Date(),brandProfiles='',discovery=/** @type {PublicBusinessDiscovery|null} */ (null),analyze=/** @type {BusinessAnalysis} */ (null),recordDiscovery=/** @type {((owner:string,count:number)=>Promise<void>)|null} */ (null)}){
  return async (owner,body)=>{
   if(body.workspace!=='work')throw hqError('hq_work_only');
+  const governance=brandPreflight(brandProfiles,owner);
   if(body.action==='hq_catalog'){
    const recent=await store.hqSnapshot(owner);
    const verifiedAt=new Map();
@@ -61,6 +63,7 @@ export function businessHQ({store,sourceReader,workSnapshot=/** @type {WorkSnaps
    })),
    research:{mode:'public_url_read',available:sourceReader?.available===true,discovery:discovery?.available===true},
    generation:analyze?'optional_assisted':'rules',external_delivery:false,
+   brand_governance:governance,brand_profile:brandProfile(brandProfiles,owner),
    };
   }
   if(body.action==='hq_discover'){
@@ -93,7 +96,7 @@ export function businessHQ({store,sourceReader,workSnapshot=/** @type {WorkSnaps
     result={state:'failed',error_code:code,assumptions:[],deliverables:[],metrics:{paid_api_calls:0,external_messages_sent:0},
      blockers:[code],next_actions:['核對資料服務後以原要求重試'],sources:[],tools:[{tool:internalTools[skill.id],status:'failed',error_code:code}]};
    }
-   const output={center_id:skill.id,goal:input.goal,skill_version:skill.version,skill_hash:skill.hash,sources:result.sources,
+   const output={center_id:skill.id,goal:input.goal,skill_version:skill.version,skill_hash:skill.hash,brand_governance:governance,sources:result.sources,
     assumptions:result.assumptions,deliverables:result.deliverables,analysis:[],metrics:result.metrics,blockers:result.blockers,
     next_actions:result.next_actions,approval_required:true,mode:'rules',
     research_mode:result.sources.length?'public_document_read':'user_supplied_unverified',discovery_performed:false};
@@ -109,7 +112,13 @@ export function businessHQ({store,sourceReader,workSnapshot=/** @type {WorkSnaps
   }
   if(body.action==='hq_review'){
    if(!uuid.test(body.run_id||'')||!['approved','rejected'].includes(body.decision))throw hqError('hq_invalid_input');
-   return store.hqReview(owner,body.run_id,body.decision,clean(body.note||'',2000));
+   const note=clean(body.note||'',2000);
+   const snapshot=await store.hqSnapshot(owner);
+   const run=snapshot.runs.find(r=>r.id===body.run_id&&r.owner_id===owner);
+   // Older records have no governance metadata; existing internal review remains valid.
+   const reviewed=brandReviewNote(run?.skill_output?.brand_governance,governance,body.decision,body.brand_review,note);
+   if(reviewed.length>2000)throw hqError('hq_invalid_input');
+   return store.hqReview(owner,body.run_id,body.decision,reviewed);
   }
   if(body.action==='hq_followup'){
    if(!uuid.test(body.opportunity_id||'')||!Number.isInteger(body.revision))throw hqError('hq_invalid_input');
@@ -131,7 +140,7 @@ export function businessHQ({store,sourceReader,workSnapshot=/** @type {WorkSnaps
   const verified=[];
   let state='review',code=null,analysis=[],modelAttempts=0;
   const finish=async()=>{
-   const output={center_id:skill.id,goal:input.goal,skill_version:skill.version,skill_hash:skill.hash,sources,assumptions:['合作需求、預算、時程與決策者尚未由客戶確認。'],deliverables:candidates.map(c=>({company_name:c.company_name,canonical_domain:c.canonical_domain,stage:c.stage,draft:assisted?null:c.draft})),analysis,metrics:{requested_limit:input.limit,submitted_sources:input.companies.length,verified_sources:sources.length,candidate_count:candidates.length,paid_api_calls:modelAttempts,external_messages_sent:0},blockers,next_actions:['核對證據與缺漏','審核提案草稿','由 HANA 決定後續聯繫'],approval_required:true,mode:assisted?'assisted':'rules',research_mode:sourceReader?.available?'public_url_read':'manual_source_unverified',discovery_performed:false};
+   const output={center_id:skill.id,goal:input.goal,skill_version:skill.version,skill_hash:skill.hash,brand_governance:governance,sources,assumptions:['合作需求、預算、時程與決策者尚未由客戶確認。'],deliverables:candidates.map(c=>({company_name:c.company_name,canonical_domain:c.canonical_domain,stage:c.stage,draft:assisted?null:c.draft})),analysis,metrics:{requested_limit:input.limit,submitted_sources:input.companies.length,verified_sources:sources.length,candidate_count:candidates.length,paid_api_calls:modelAttempts,external_messages_sent:0},blockers,next_actions:['核對證據與缺漏','審核提案草稿','由 HANA 決定後續聯繫'],approval_required:true,mode:assisted?'assisted':'rules',research_mode:sourceReader?.available?'public_url_read':'manual_source_unverified',discovery_performed:false};
    return store.hqFinish(owner,claim.run_id,claim.attempt_token,{state,error_code:code,sources,tool_results:trace,output,opportunities:candidates});
   };
   try{
