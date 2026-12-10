@@ -1,3 +1,4 @@
+import {mountConsultationManager} from './consultation-manager.mjs?v=consultation-20261210';
 import {mountOrderEditor} from './order-editor.mjs?v=intake-history-20261104';
 import {mountIntakeInbox} from './intake-inbox.mjs?v=intake-history-20261104';
 import {orderMatchesDate} from './calendar-overview.mjs';
@@ -9,7 +10,7 @@ export function mountReservationOrders(host,{db}){
  const title=el('h2','課程訂單'),notice=el('p','原預約系統集中管理｜已付款且未取消的預約可由通知 Agent 產生 LINE／Email 草稿；必須由本人核對並送出，系統不會自動寄送。');
  const status=el('p');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
  const search=el('input');search.type='search';search.placeholder='搜尋目前頁的姓名、訂單編號、課程';search.setAttribute('aria-label','搜尋本頁預約');search.autocomplete='off';
- const list=el('div'),controls=el('div'),editor=el('div'),intake=el('section'),archivedLabel=el('label','顯示已移除訂單'),archived=el('input');archived.type='checkbox';archivedLabel.prepend(archived);const date=el('input');date.type='date';date.setAttribute('aria-label','依日期篩選本頁預約');const dateLabel=el('label','日期篩選（僅目前頁）');dateLabel.append(date);const filterNote=el('p');filterNote.setAttribute('role','status');
+ const list=el('div'),controls=el('div'),editor=el('div'),intake=el('section'),consultation=el('section'),archivedLabel=el('label','顯示已移除訂單'),archived=el('input');archived.type='checkbox';archivedLabel.prepend(archived);const date=el('input');date.type='date';date.setAttribute('aria-label','依日期篩選本頁預約');const dateLabel=el('label','日期篩選（僅目前頁）');dateLabel.append(date);const filterNote=el('p');filterNote.setAttribute('role','status');
  const button=(text,fn)=>{const b=el('button',text);b.type='button';b.onclick=fn;return b;};
  const first=button('讀取／重新整理預約明細',()=>load(null,true)),prev=button('上一頁',()=>{if(history.length)void load(history.pop(),false,true);}),more=button('下一頁',()=>{if(next){history.push(cursor);void load(next);}});
  prev.disabled=more.disabled=true;controls.append(first,prev,more);
@@ -56,7 +57,7 @@ export function mountReservationOrders(host,{db}){
    status.textContent=messages[error.code]||'暫時無法讀取預約明細。請確認登入及原系統連線；正式預約沒有變更。';
   }finally{busy=false;if(!disposed){first.disabled=false;prev.disabled=!history.length;more.disabled=!next;}}
  }
- const selectDate=event=>{if(/^\d{4}-\d{2}-\d{2}$/.test(event.detail||'')){date.value=event.detail;render();}};window.addEventListener('hana-reservation-date',selectDate);date.onchange=render;archived.onchange=render;search.oninput=render;host.replaceChildren(title,notice,intake,editor,controls,dateLabel,search,archivedLabel,status,filterNote,list);const disposeEditor=mountOrderEditor(editor,{db,onSaved:()=>load(null,true)}),disposeIntake=mountIntakeInbox(intake,{db});status.textContent='按「讀取／重新整理預約明細」查詢。';
+ const selectDate=event=>{if(/^\d{4}-\d{2}-\d{2}$/.test(event.detail||'')){date.value=event.detail;render();}};window.addEventListener('hana-reservation-date',selectDate);date.onchange=render;archived.onchange=render;search.oninput=render;host.replaceChildren(title,notice,intake,consultation,editor,controls,dateLabel,search,archivedLabel,status,filterNote,list);const disposeEditor=mountOrderEditor(editor,{db,onSaved:()=>load(null,true)}),disposeIntake=mountIntakeInbox(intake,{db}),disposeConsultation=mountConsultationManager(consultation,{db});status.textContent='按「讀取／重新整理預約明細」查詢。';
  // Orders require explicit loading. Intake receipt metadata is private and polls only while visible; neither is cached locally.
- return ()=>{disposeEditor();disposeIntake();window.removeEventListener('hana-reservation-date',selectDate);disposed=true;generation++;rows=[];next=null;cursor=null;history.length=0;search.value='';host.replaceChildren();};
+ return ()=>{disposeEditor();disposeIntake();disposeConsultation();window.removeEventListener('hana-reservation-date',selectDate);disposed=true;generation++;rows=[];next=null;cursor=null;history.length=0;search.value='';host.replaceChildren();};
 }
