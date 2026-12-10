@@ -1,4 +1,4 @@
-import {mountConsultationManager} from './consultation-manager.mjs?v=consultation-review-20261210';
+import {mountConsultationManager} from './consultation-manager.mjs?v=lab-intake-20261211';
 import {mountOrderEditor} from './order-editor.mjs?v=intake-history-20261104';
 import {mountIntakeInbox} from './intake-inbox.mjs?v=intake-history-20261104';
 import {orderMatchesDate} from './calendar-overview.mjs';

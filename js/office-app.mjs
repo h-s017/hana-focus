@@ -3,7 +3,7 @@ import {mountWorkspaceNavigation} from './workspace-navigation.mjs?v=business-hq
 document.documentElement.dataset.focusWorkspace=localStorage.getItem('hana-focus-active-workspace')==='church'?'church':'work';
 import {mountFocusDashboard} from './focus-dashboard.mjs?v=business-hq-centers-20261204';
 import {mountMonthlyCalendar} from './monthly-calendar-app.mjs?v=compact-calendar-20261104';
-import {mountReservationOrders} from './reservation-orders.mjs?v=reservation-consultation-20261210';
+import {mountReservationOrders} from './reservation-orders.mjs?v=lab-intake-20261211';
 import {db} from './office-client.mjs';
 import {loginController,consumeCallback} from './office-auth.mjs?v=office-auth-20261124';
 import {STATES,NEXT_ROLE} from './office-workflow.mjs';

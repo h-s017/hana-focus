@@ -1,7 +1,7 @@
 
 const STATUSES=['問卷已完成','已預約','諮詢已完成','後續追蹤','已結案','暫緩'];
 const DIRECTIONS=['專業課程與學習規劃','香氛商品開發','兩者皆有需求'];
-const COLUMNS='id,student_name,direction,submitted_at,response_summary,status,appointment_at,teacher_notes,course_advice,product_advice,next_action,follow_up_date,updated_at';
+const COLUMNS='id,student_name,direction,submitted_at,response_summary,status,lab_response,appointment_at,teacher_notes,course_advice,product_advice,next_action,follow_up_date,updated_at';
 export function mountConsultationManager(host,{db}){
  const el=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=String(text);return e;};
  const button=(text,fn)=>{const b=el('button',text);b.type='button';b.onclick=fn;return b;};
@@ -19,7 +19,7 @@ export function mountConsultationManager(host,{db}){
   if(!matched.length)list.append(el('p','目前頁沒有符合條件的諮詢。'));
   for(const row of matched){
    const detail=el('details');detail.append(el('summary',row.student_name+'｜'+row.direction+'｜'+row.status),el('p','填寫時間：'+formatDate(row.submitted_at)));
-   const answer=el('pre',row.response_summary);answer.style.whiteSpace='pre-wrap';answer.style.overflowWrap='anywhere';detail.append(el('h3','課前問卷回答'),answer);
+   const answer=el('pre',row.lab_response??row.response_summary);answer.style.whiteSpace='pre-wrap';answer.style.overflowWrap='anywhere';detail.append(el('h3','課前問卷回答'),answer);
    const form=el('form'),fields={};
    function field(key,label,control){const l=el('label');l.style.display='block';l.style.margin='12px 0';l.append(el('span',label),el('br'),control);fields[key]=control;form.append(l);}
    const state=select(STATUSES,'進度');state.value=row.status;field('status','進度',state);
