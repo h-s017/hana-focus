@@ -8,9 +8,11 @@ const configFile='/tmp/hana-hq-local-env.json';
 let config;try{config=JSON.parse(await readFile(configFile,'utf8'));}catch{
  const secret=randomBytes(32).toString('hex'),password=randomBytes(24).toString('hex');
  const token=role=>{const enc=o=>Buffer.from(JSON.stringify(o)).toString('base64url'),head=enc({alg:'HS256',typ:'JWT'}),body=enc({role,iss:'supabase-local-hq',aud:'authenticated',exp:Math.floor(Date.now()/1000)+86400});return head+'.'+body+'.'+createHmac('sha256',secret).update(head+'.'+body).digest('base64url');};
- config={secret,password,anon:token('anon'),service:token('service_role'),url:'http://127.0.0.1:4177',auth:'http://127.0.0.1:59999',rest:'http://127.0.0.1:55433'};
+ config={secret,password,anon:token('anon'),service:token('service_role'),url:'http://127.0.0.1:4177',auth:'http://127.0.0.1:59999',rest:'http://127.0.0.1:55433',storage:'http://127.0.0.1:55434'};
  await writeFile(configFile,JSON.stringify(config),{mode:0o600});
 }
+config.storage ??= 'http://127.0.0.1:55434';
+await writeFile(configFile,JSON.stringify(config),{mode:0o600});
 function exists(kind,name){try{docker([kind,'inspect',name]);return true;}catch{return false;}}
 if(!exists('network','hana-hq-test'))docker(['network','create','hana-hq-test']);
 async function envFile(name,values){const file='/tmp/hana-hq-'+name+'.env';await writeFile(file,Object.entries(values).map(([k,v])=>k+'='+v).join('\n'),{mode:0o600});return file;}
@@ -46,6 +48,29 @@ if(!installed){
  for(const file of ['supabase/schema/hana-office-review.sql','supabase/schema/hana-automation.sql','supabase/schema/hana-project-materials.sql','supabase/schema/hana-booking-changes.sql','supabase/schema/hana-free-worker.sql','supabase/schema/hana-monthly-calendar.sql','supabase/migrations/20261025173059_focus_central_workspace.sql','supabase/migrations/20261104180000_intake_receipts.sql'])sql(await readFile(root+file,'utf8'));
 }
 const migration=await readFile(root+'supabase/migrations/20261124114411_business_hq_phase1.sql','utf8');sql('begin;'+migration+'commit;');sql('begin;'+migration+'commit;');
+sql(`create schema if not exists storage;
+do $$ begin
+  if not exists(select 1 from pg_roles where rolname='supabase_storage_admin') then
+    create role supabase_storage_admin noinherit createrole login;
+  end if;
+end $$;
+grant usage on schema auth to supabase_storage_admin;
+grant usage on schema storage to anon,authenticated,service_role;
+grant anon,authenticated,service_role to postgres;`);
+await ensure('hana-hq-test-storage',process.env.HANA_HQ_STORAGE_IMAGE||'supabase/storage-api:v1.33.0','55434:5000',{
+ ANON_KEY:config.anon,SERVICE_KEY:config.service,PGRST_JWT_SECRET:config.secret,
+ DATABASE_URL:'postgres://postgres:'+config.password+'@hana-hq-test-pg:5432/hana_hq_test',
+ POSTGREST_URL:'http://hana-hq-test-rest:3000',FILE_SIZE_LIMIT:'4194304',STORAGE_BACKEND:'file',
+ FILE_STORAGE_BACKEND_PATH:'/var/lib/storage',TENANT_ID:'hana-test',REGION:'local',GLOBAL_S3_BUCKET:'hana-test',
+ ENABLE_IMAGE_TRANSFORMATION:'false',DB_INSTALL_ROLES:'false',PGOPTIONS:'-c search_path=storage,public'
+});
+let storageReady=false;
+for(let i=0;i<60;i++){try{storageReady=(await fetch(config.storage+'/status')).ok;if(storageReady)break;}catch{}await new Promise(r=>setTimeout(r,500));}
+if(!storageReady)throw Error('Isolated Storage did not become healthy; inspect local Docker logs.');
+if(sql("select to_regclass('public.hana_relationship_intakes') is not null;").includes(' f')){
+ const relationshipMigration=await readFile(root+'supabase/migrations/20261204205447_relationship_intelligence.sql','utf8');
+ sql(relationshipMigration);
+}
 await ensure('hana-hq-test-rest','public.ecr.aws/supabase/postgrest:v16.6','55433:3000',{
  PGRST_DB_URI:'postgres://authenticator:'+config.password+'@hana-hq-test-pg:5432/hana_hq_test',PGRST_DB_SCHEMAS:'public',PGRST_DB_ANON_ROLE:'anon',PGRST_JWT_SECRET:config.secret
 });
@@ -54,5 +79,5 @@ let restReady=false;
 for(let i=0;i<60;i++){try{restReady=(await fetch(config.rest+'/',{headers:{Authorization:'Bearer '+config.anon}})).ok;if(restReady)break;}catch{}await new Promise(r=>setTimeout(r,500));}
 if(!restReady)throw Error('Isolated PostgREST schema cache did not become ready.');
 await mkdir(root+'test-artifacts',{recursive:true});
-await writeFile(root+'test-artifacts/hq-local-stack.json',JSON.stringify({database:'PostgreSQL 17',auth:'Supabase GoTrue v2.198.0',rest:'PostgREST v16.6',production_accessed:false,cron_installed:false,migration_applied_twice:true},null,2));
+await writeFile(root+'test-artifacts/hq-local-stack.json',JSON.stringify({database:'PostgreSQL 17',auth:'Supabase GoTrue v2.198.0',rest:'PostgREST v16.6',storage:'Storage API v1.33.0',production_accessed:false,cron_installed:false,migration_applied_twice:true},null,2));
 console.log('PASS: real isolated PostgreSQL/Auth/REST ready; additive migration applied twice. Credentials remain in /tmp only.');

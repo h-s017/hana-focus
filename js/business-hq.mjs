@@ -158,6 +158,10 @@ export function mountBusinessHQ(host,{db,owner,form,titleInput,briefInput,onMode
    skills.append(el('li',label+'｜'+state+' 待審核 '+waiting+(latest?'，最近執行 '+new Date(latest.finished_at).toLocaleString('zh-TW',{timeZone:'Asia/Taipei'}):'')));
   }
   results.replaceChildren();results.append(el('h3',sales?'商機與提案':(labels[selected]||'')+'成果'));
+  if(selected==='people-management'){
+   const relationships=el('a','人物情報｜外部關係資本管理');
+   relationships.href='#relationship-intelligence';results.append(relationships);
+  }
   const bar=el('div');bar.className='hq-actions';bar.append(button('更新商務紀錄',()=>void operate(refresh)),button('建立新的商務要求',()=>{request=null;try{sessionStorage.removeItem(pendingKey);}catch{}notice.textContent='下次送出會建立新要求；既有商機仍依網域去重。';}));if(sales)bar.append(button('匯出有來源商機 CSV',()=>download(exportOpportunities(snapshot.opportunities.filter(o=>o.source_checked_at)),'hana-business-opportunities.csv','text/csv;charset=utf-8')),button('匯出商機與提案 JSON',()=>download(JSON.stringify({...snapshot,runs:snapshot.runs.filter(run=>run.skill_id==='sales-marketing'),reviews:snapshot.reviews.filter(review=>snapshot.runs.some(run=>run.skill_id==='sales-marketing'&&run.task_id===review.task_id))},null,2),'hana-business-review.json','application/json;charset=utf-8')));results.append(bar);
   if(sales&&!snapshot.opportunities.length)results.append(el('p','目前沒有商機紀錄。填寫商機開發需求與公司來源，即可建立第一筆。'));
   for(const o of sales?snapshot.opportunities:[]){

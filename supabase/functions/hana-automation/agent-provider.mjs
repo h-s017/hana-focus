@@ -1,6 +1,6 @@
 export function agentProvider({enabled,apiKey,model,fetcher=fetch}) {
  if (!enabled || !apiKey || !model) return null;
- return async (/** @type {{instructions:string,input:string,format?:object,maxOutputTokens?:number}} */ {instructions,input,format,maxOutputTokens=1800}) => {
+ return async (/** @type {{instructions:string,input:string|object[],format?:object,maxOutputTokens?:number}} */ {instructions,input,format,maxOutputTokens=1800}) => {
   const response=await fetcher('https://api.openai.com/v1/responses',{
    method:'POST',
    signal:AbortSignal.timeout(60000),
