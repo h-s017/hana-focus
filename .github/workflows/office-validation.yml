@@ -42,6 +42,7 @@ jobs:
         run: |
           node tests/office/browser.mjs
           node tests/office/focus-browser.mjs
+          node tests/office/consultation-browser.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -70,6 +71,7 @@ jobs:
         run: |
           deno check supabase/functions/hana-agent/index.ts
           deno check supabase/functions/hana-automation/index.ts
+          deno check supabase/functions/hana-lab-consultation/index.ts
   database-test:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -96,7 +98,9 @@ jobs:
           PGUSER: postgres
           PGPASSWORD: ci-fixture-only
           PGDATABASE: hana_test
-        run: psql -v ON_ERROR_STOP=1 -f tests/office/db-run.sql
+        run: |
+          psql -v ON_ERROR_STOP=1 -f tests/office/db-run.sql
+          psql -v ON_ERROR_STOP=1 -f tests/office/lab-consultation-rls.sql
 
   business-hq-real:
     runs-on: ubuntu-24.04

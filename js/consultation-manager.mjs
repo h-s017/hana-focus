@@ -1,7 +1,7 @@
 
 const STATUSES=['問卷已完成','已預約','諮詢已完成','後續追蹤','已結案','暫緩'];
 const DIRECTIONS=['專業課程與學習規劃','香氛商品開發','兩者皆有需求'];
-const COLUMNS='id,student_name,direction,submitted_at,response_summary,status,appointment_at,teacher_notes,course_advice,product_advice,next_action,follow_up_date,updated_at';
+const COLUMNS='id,student_name,direction,submitted_at,response_summary,status,lab_response,appointment_at,teacher_notes,course_advice,product_advice,next_action,follow_up_date,updated_at';
 export function mountConsultationManager(host,{db}){
  const el=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=String(text);return e;};
  const button=(text,fn)=>{const b=el('button',text);b.type='button';b.onclick=fn;return b;};
@@ -19,7 +19,7 @@ export function mountConsultationManager(host,{db}){
   if(!matched.length)list.append(el('p','目前頁沒有符合條件的諮詢。'));
   for(const row of matched){
    const detail=el('details');detail.append(el('summary',row.student_name+'｜'+row.direction+'｜'+row.status),el('p','填寫時間：'+formatDate(row.submitted_at)));
-   const answer=el('pre',row.response_summary);answer.style.whiteSpace='pre-wrap';answer.style.overflowWrap='anywhere';detail.append(el('h3','課前問卷回答'),answer);
+   const answer=el('pre',row.lab_response??row.response_summary);answer.style.whiteSpace='pre-wrap';answer.style.overflowWrap='anywhere';detail.append(el('h3','課前問卷回答'),answer);
    const form=el('form'),fields={};
    function field(key,label,control){const l=el('label');l.style.display='block';l.style.margin='12px 0';l.append(el('span',label),el('br'),control);fields[key]=control;form.append(l);}
    const state=select(STATUSES,'進度');state.value=row.status;field('status','進度',state);
@@ -29,10 +29,17 @@ export function mountConsultationManager(host,{db}){
    const saveStatus=el('p');saveStatus.setAttribute('role','status');const save=el('button','儲存諮詢紀錄');save.type='submit';form.append(save,saveStatus);
    form.onsubmit=async e=>{
     e.preventDefault();if(disposed||save.disabled)return;save.disabled=true;saveStatus.textContent='儲存中…';
-    const patch=Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.value]));
-    patch.appointment_at=patch.appointment_at?new Date(patch.appointment_at+':00+08:00').toISOString():null;patch.follow_up_date=patch.follow_up_date||null;patch.updated_at=new Date().toISOString();
-    try{const {data,error}=await db.from('hana_consultations').update(patch).eq('id',row.id).eq('updated_at',row.updated_at).select(COLUMNS).maybeSingle();if(error||!data)throw Error('not_saved');if(disposed)return;Object.assign(row,data);detail.querySelector('summary').textContent=row.student_name+'｜'+row.direction+'｜'+row.status;saveStatus.textContent='已儲存。';}
-    catch{if(!disposed)saveStatus.textContent='尚未確認儲存；可能有其他更新或登入失效。請先複製未存內容，再重新整理。';}finally{if(!disposed)save.disabled=false;}
+    const current=generation;
+    try{
+     const patch=Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.value]));
+     const appointmentDate=patch.appointment_at?new Date(patch.appointment_at+':00+08:00'):null;
+     if(appointmentDate&&!Number.isFinite(appointmentDate.getTime())){saveStatus.textContent='請檢查預約時間。';return;}
+     patch.appointment_at=appointmentDate?.toISOString()??null;
+     patch.follow_up_date=patch.follow_up_date||null;
+     // Ensure the next optimistic-lock value remains distinct even on fast saves or a slow device clock.
+     patch.updated_at=new Date(Math.max(Date.now(),Date.parse(row.updated_at)+1)).toISOString();
+     const {data,error}=await db.from('hana_consultations').update(patch).eq('id',row.id).eq('updated_at',row.updated_at).select(COLUMNS).maybeSingle();if(error||!data)throw Error('not_saved');if(disposed||current!==generation)return;Object.assign(row,data);detail.querySelector('summary').textContent=row.student_name+'｜'+row.direction+'｜'+row.status;saveStatus.textContent='已儲存。';}
+    catch{if(!disposed&&current===generation)saveStatus.textContent='尚未確認儲存；可能有其他更新或登入失效。請先複製未存內容，再重新整理。';}finally{if(!disposed)save.disabled=false;}
    };
    detail.append(form);list.append(detail);
   }
@@ -49,6 +56,6 @@ export function mountConsultationManager(host,{db}){
   finally{busy=false;if(!disposed){refresh.disabled=direction.disabled=phase.disabled=false;prev.disabled=page===0;next.disabled=!hasMore;}}
  }
  direction.onchange=phase.onchange=()=>load(0);search.oninput=render;host.replaceChildren(title,notice,controls,status,list);status.textContent='按「讀取／重新整理諮詢」查看個案。';
- const {data:authChange}=db.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'){generation++;rows=[];list.replaceChildren();status.textContent='登入已結束。';}});
+ const {data:authChange}=db.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'){generation++;rows=[];page=0;hasMore=false;search.value='';prev.disabled=next.disabled=true;list.replaceChildren();status.textContent='登入已結束。';}});
  return ()=>{disposed=true;generation++;rows=[];authChange?.subscription?.unsubscribe();host.replaceChildren();};
 }
