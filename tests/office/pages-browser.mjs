@@ -33,7 +33,8 @@ const profiles = [
   ['desktop-chrome', chromium, { viewport: { width: 1440, height: 900 } }],
 ];
 const routes = [
-  ['home', ''],
+  ['entry-redirect', ''],
+  ['legacy-home', 'index.html'],
   ['workspace', 'workspace.html'],
   ['office', 'ai-office.html'],
   ['social-editor', 'social-editor.html'],
@@ -68,6 +69,17 @@ async function checkRoute(context, profile, [name, route, view]) {
     if (verifyWorker) {
       await page.goto(new URL('version.json', base).href);
       await page.evaluate(cache => caches.open(cache).then(() => undefined), oldCache);
+    }
+    if (name === 'entry-redirect') {
+      const expected = 'https://hana-focus-office.pystar0417.chatgpt.site/';
+      await page.route(expected, route => route.fulfill({ body: 'HANA FOCUS', contentType: 'text/html' }));
+      await page.goto(new URL(route, base).href, { waitUntil: 'commit' }).catch(error => {
+        if (!/interrupted|aborted|cancelled/i.test(error.message)) throw error;
+      });
+      await page.waitForURL(expected);
+      assert.equal(page.url(), expected);
+      check.status = 'passed';
+      return;
     }
     const response = await page.goto(new URL(route, base).href, { waitUntil: 'load' });
     assert.equal(response?.status(), 200);
