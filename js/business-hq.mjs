@@ -4,7 +4,7 @@ import {centerFields} from './hq-center-fields.mjs';
 import {taiwanCounties} from './taiwan-counties.mjs';
 const labels={'corporate-strategy':'企業策略','operations-management':'營運管理','sales-marketing':'業務與行銷','people-management':'人才與合作','research-development':'研究與開發','financial-management':'財務管理','business-systemization':'經營系統化'};
 const stages={identified:'已識別・待查核',qualified:'已篩選',proposal_draft:'提案草稿',approved:'內部核准・未聯絡',contacted:'已聯絡・人工紀錄',negotiating:'洽談中',won:'成交・人工紀錄',lost:'未成交・人工紀錄'};
-const messages={hq_invalid_input:'請填寫工作目標、產業、區域、服務及1–10的數量上限，並核對每行公司格式。',hq_invalid_source:'來源須為公司公開 HTTPS 網址，且與官網同網域。',hq_manual_record_required:'請確認已實際聯絡，並填寫至少10字的人工紀錄。',hq_setup_required:'商務服務或資料庫尚未接通。',hq_work_only:'商務資料僅限 HANA WORK。',hq_request_conflict:'這個要求的內容或技能版本已改變，請建立新要求。',hq_persistence_uncertain:'保存結果尚未確認。請保持原要求重試，或更新紀錄核對；不會重複建立。',hq_state_conflict:'紀錄已改變，請更新後再試。',hq_source_unavailable:'來源工具尚未接通，人工內容仍未查核。',hq_database_unavailable:'資料庫未能確認成功，請更新並核對原要求。'};
+const messages={hq_brand_version_changed:'品牌治理版本已變更，請依目前版本建立新要求。',hq_brand_review_required:'請確認六項品牌治理檢核並填寫至少10字的審核依據。',hq_invalid_input:'請填寫工作目標、產業、區域、服務及1–10的數量上限，並核對每行公司格式。',hq_invalid_source:'來源須為公司公開 HTTPS 網址，且與官網同網域。',hq_manual_record_required:'請確認已實際聯絡，並填寫至少10字的人工紀錄。',hq_setup_required:'商務服務或資料庫尚未接通。',hq_work_only:'商務資料僅限 HANA WORK。',hq_request_conflict:'這個要求的內容或技能版本已改變，請建立新要求。',hq_persistence_uncertain:'保存結果尚未確認。請保持原要求重試，或更新紀錄核對；不會重複建立。',hq_state_conflict:'紀錄已改變，請更新後再試。',hq_source_unavailable:'來源工具尚未接通，人工內容仍未查核。',hq_database_unavailable:'資料庫未能確認成功，請更新並核對原要求。'};
 export function exportOpportunities(rows){
  const cell=s=>'"'+String(s??'').replace(/^[\s]*[=+@-]/,m=>"'"+m).replaceAll('"','""')+'"';
  const keys=['company_name','website','canonical_domain','source_url','source_checked_at','evidence_excerpt_or_summary','fit_score','fit_reason','stage','next_followup_at','draft'];
@@ -158,6 +158,10 @@ export function mountBusinessHQ(host,{db,owner,form,titleInput,briefInput,onMode
    skills.append(el('li',label+'｜'+state+' 待審核 '+waiting+(latest?'，最近執行 '+new Date(latest.finished_at).toLocaleString('zh-TW',{timeZone:'Asia/Taipei'}):'')));
   }
   results.replaceChildren();results.append(el('h3',sales?'商機與提案':(labels[selected]||'')+'成果'));
+  const governance=catalogue?.brand_governance;
+  if(governance){const section=el('section');section.className='hq-run';section.append(el('h4','品牌治理｜共同決策基準'),el('p',governance.profile_version?'核准品牌版本：'+governance.profile_version+'｜執行前請核對下列項目。':'品牌文件尚未確認；目前只能整理內部草稿，不代表符合品牌定位。'));
+   if(catalogue.brand_profile){const p=catalogue.brand_profile;const d=el('details');d.append(el('summary','查閱核准品牌文件摘要'));for(const [key,label] of [['positioning','定位'],['audience','客群'],['narrative','敘事'],['delivery','交付'],['disclosure','資訊揭露'],['identity','識別規範']])d.append(el('p',label+'：'+p[key]));section.append(d);}
+   const list=el('ul');for(const check of governance.checks||[])list.append(el('li',check.label));section.append(list);results.append(section);}
   const bar=el('div');bar.className='hq-actions';bar.append(button('更新商務紀錄',()=>void operate(refresh)),button('建立新的商務要求',()=>{request=null;try{sessionStorage.removeItem(pendingKey);}catch{}notice.textContent='下次送出會建立新要求；既有商機仍依網域去重。';}));if(sales)bar.append(button('匯出有來源商機 CSV',()=>download(exportOpportunities(snapshot.opportunities.filter(o=>o.source_checked_at)),'hana-business-opportunities.csv','text/csv;charset=utf-8')),button('匯出商機與提案 JSON',()=>download(JSON.stringify({...snapshot,runs:snapshot.runs.filter(run=>run.skill_id==='sales-marketing'),reviews:snapshot.reviews.filter(review=>snapshot.runs.some(run=>run.skill_id==='sales-marketing'&&run.task_id===review.task_id))},null,2),'hana-business-review.json','application/json;charset=utf-8')));results.append(bar);
   if(sales&&!snapshot.opportunities.length)results.append(el('p','目前沒有商機紀錄。填寫商機開發需求與公司來源，即可建立第一筆。'));
   for(const o of sales?snapshot.opportunities:[]){
@@ -186,6 +190,8 @@ export function mountBusinessHQ(host,{db,owner,form,titleInput,briefInput,onMode
     const output=el('details');output.open=true;output.append(el('summary','查看中心成果'),el('pre',JSON.stringify(r.skill_output.deliverables,null,2)));
     card.append(output);
    }
+   const brand=r.skill_output?.brand_governance;
+   if(brand)card.append(el('p','品牌治理 '+brand.policy_version+'｜'+(brand.profile_version?'依品牌版本 '+brand.profile_version+' 待人工確認':'核准品牌文件待確認；不代表品牌審核通過')));
    if(r.skill_error_code)card.append(el('p','原因：'+r.skill_error_code));for(const b of r.skill_output?.blockers||[])card.append(el('p',b));
    for(const row of r.skill_output?.analysis||[]){const d=el('details');d.append(el('summary',row.company_name+'｜AI 分析・待人工核對'),el('p','已核對的頁面摘錄：'+row.quote),el('p','業務判讀：'+row.offer),el('p','需求假設：'+row.need_hypothesis),el('p','合作草稿：'+row.proposal),el('p','驗證問題：'+row.validation_question));card.append(d);}
    const details=el('details');details.append(el('summary','來源、工具與版本紀錄'),el('p','內容 SHA-256：'+r.skill_hash),el('p','技能來源：'+r.skill_source));for(const t of r.skill_tool_results||[])details.append(el('p',t.tool+'｜'+(t.status||'')+'｜'+(t.url||t.error_code||t.version||'')));
@@ -199,7 +205,9 @@ export function mountBusinessHQ(host,{db,owner,form,titleInput,briefInput,onMode
    else if(['blocked','failed','rejected','running'].includes(r.skill_state)&&r.skill_attempt<5)card.append(button(r.skill_state==='running'?'超過5分鐘後恢復執行':'補齊來源或連線後重試',()=>void operate(async()=>{if(r.skill_input?.generation_mode==='assisted'&&!confirmAssisted())return;await invoke({action:internalAction(r.skill_id),skill_id:r.skill_id,request_id:r.request_id,input:r.skill_input,retry:true});await refresh();})));
    if(r.skill_state==='review'){
     const note=el('textarea');note.maxLength=2000;note.setAttribute('aria-label','審核意見：'+r.skill_input.goal);card.append(note);
-    for(const decision of ['approved','rejected'])card.append(button(decision==='approved'?'核准這批內部草稿':'退回這批草稿',()=>void operate(async()=>{if(!confirm('只記錄 HANA 內部審核，不會聯絡客戶或發布。'))return;await invoke({action:'hq_review',run_id:r.id,decision,note:note.value});await refresh();})));
+    const brandConfirmed=el('input');brandConfirmed.type='checkbox';
+    if(brand?.profile_version){const label=el('label','我已核對六項品牌治理條件，並在審核意見填寫依據。');label.prepend(brandConfirmed);card.append(label);}
+    for(const decision of ['approved','rejected'])card.append(button(decision==='approved'?'核准這批內部草稿':'退回這批草稿',()=>void operate(async()=>{if(decision==='approved'&&brand?.profile_version&&(!brandConfirmed.checked||note.value.trim().length<10)){notice.textContent=messages.hq_brand_review_required;return;}if(!confirm('只記錄 HANA 內部審核，不會聯絡客戶或發布。'))return;await invoke({action:'hq_review',run_id:r.id,decision,note:note.value,...(brand?.profile_version?{brand_review:{confirmed:brandConfirmed.checked,profile_version:brand.profile_version}}:{})});await refresh();})));
    }
    for(const v of snapshot.reviews.filter(v=>v.task_id===r.task_id))card.append(el('p',new Date(v.created_at).toLocaleString('zh-TW',{timeZone:'Asia/Taipei'})+'｜'+v.decision+'｜'+(v.note||'')));
    runs.append(card);
